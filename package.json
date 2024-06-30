@@ -9,6 +9,8 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@capacitor/core": "^6.1.0",
+    "@capacitor/ios": "^6.1.0",
     "@clerk/nextjs": "^5.1.6",
     "axios": "^1.7.2",
     "dotenv": "^16.4.5",
@@ -23,6 +25,7 @@
     "react-dom": "^18"
   },
   "devDependencies": {
+    "@capacitor/cli": "^6.1.0",
     "@types/lodash.debounce": "^4.0.9",
     "@types/node": "^20",
     "@types/react": "^18",
