@@ -74,6 +74,11 @@ function SetupForm() {
 
 	return (
 		<div className='flex flex-col gap-5'>
+			{!current && (
+				<p className='text-xs text-muted'>
+					Draft mode is a separate workspace for one draft. Your teams and Box are untouched, and they come back when you turn it off.
+				</p>
+			)}
 			<form
 				className='flex flex-col gap-2'
 				onSubmit={(e) => {
@@ -134,6 +139,11 @@ function SetupForm() {
 					{replacing && fresh && (
 						<p className='text-xs text-muted'>Your roster and teams stay. Kingdra prices your picks against this sheet and flags any that no longer fit.</p>
 					)}
+					{replacing && settings.format !== current?.settings.format && (
+						<p className='text-xs text-muted'>
+							Draft teams move to {DRAFT_FORMATS.find((f) => f.id === settings.format)?.name ?? settings.format}. Pokémon that aren&apos;t legal in it are flagged, not removed.
+						</p>
+					)}
 					<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
 						<Field label='Format' hint={league.rules.format ? `The Rules tab names ${DRAFT_FORMATS.find((f) => f.id === league.rules.format)?.name ?? league.rules.format}.` : 'The Rules tab names no format Kingdra knows.'}>
 							<Select label='Format' value={settings.format} options={FORMAT_OPTIONS} onChange={(format) => patch({ format })} />
@@ -154,7 +164,7 @@ function SetupForm() {
 						<Field label='Picks' hint={sourceHint(league.budget.picks, settings.picks)}>
 							<NumberBox label='Picks' width='w-16' value={settings.picks} min={1} max={99} onCommit={(picks) => patch({ picks })} />
 						</Field>
-						{hasTera(league) && (
+						{(hasTera(league) || league.budget.teraPoints.length > 0) && (
 							<Field label='Tera Points' hint={sourceHint(league.budget.teraPoints, settings.teraPoints)}>
 								<NumberBox label='Tera Points' width='w-16' value={settings.teraPoints} min={0} max={999} onCommit={(teraPoints) => patch({ teraPoints })} />
 							</Field>
@@ -162,7 +172,8 @@ function SetupForm() {
 					</div>
 					<p className='text-xs text-muted'>
 						{league.tiers.length} Pokémon on the board, {league.banned.length} banned, {coaches.length} {coaches.length === 1 ? 'coach' : 'coaches'}.
-						{!hasTera(league) && ' The sheet gives no Tera values, so there are no Tera Captains.'}
+						{!hasTera(league) && settings.teraPoints > 0 && ' The sheet gives no Tera values, so a Tera Captain costs its own points from the Tera Points.'}
+						{settings.teraPoints === 0 && ' The sheet gives no Tera Points, so there are no Tera Captains.'}
 					</p>
 					{league.unmatched.length > 0 && (
 						<p className='flex items-start gap-1.5 text-xs text-danger'>

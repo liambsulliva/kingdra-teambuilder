@@ -6,7 +6,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { PokemonIcon } from '@/components/pokemon/PokemonIcon';
 import { addAndLand } from '@/components/motion/choreography';
 import { TYPES } from '@/lib/dex';
-import { canTera, costOf, hasTera, priceOf, takenBy, teamSpecies } from '@/lib/draft/draft';
+import { captainsOn, costOf, priceOf, takenBy, teamSpecies } from '@/lib/draft/draft';
 import type { Draft, RosterEntry } from '@/lib/draft/types';
 import { useDraft, useOpenTeam, useStore } from '@/lib/store';
 import { pts } from './DraftBoard';
@@ -19,11 +19,10 @@ function pickProblem(draft: Draft, entry: RosterEntry, taken: Map<string, string
 	if (coach) return `${coach} drafted ${entry.species} on the sheet`;
 	if (draft.league.banned.includes(entry.species)) return `${entry.species} is now banned`;
 	if (!priceOf(draft.league, entry.species)) return `${entry.species} is no longer on the board`;
-	if (entry.captain && priceOf(draft.league, entry.species)?.tera == null) return `${entry.species} can no longer be a Tera Captain`;
 	return null;
 }
 
-/** One pick: click or drag it onto the party. Its captain and release controls sit beside it. */
+/** One pick: click or drag it onto the party. Its points line carries the captain's Tera type, and the captain and release controls sit beside it. */
 function RosterChip({ entry, draft, taken }: { entry: RosterEntry; draft: Draft; taken: Map<string, string> }) {
 	const team = useOpenTeam();
 	const addMember = useStore((s) => s.addMember);
@@ -38,53 +37,59 @@ function RosterChip({ entry, draft, taken }: { entry: RosterEntry; draft: Draft;
 		data: { kind: 'candidate', species: name },
 		disabled: unassignable,
 	});
-	const price = priceOf(draft.league, entry.species);
 	const problem = pickProblem(draft, entry, taken);
-	const captains = hasTera(draft.league);
+	const captains = captainsOn(draft);
 	return (
-		<li className={`flex h-11 shrink-0 items-center gap-0.5 rounded-lg border pr-1 ${problem ? 'border-danger' : onTeam ? 'border-accent bg-accent-soft' : 'border-line'}`} title={problem ?? undefined}>
-			<button
+		<li className={`relative flex w-[14.5rem] shrink-0 items-stretch rounded-lg border ${problem ? 'border-danger' : onTeam ? 'border-accent bg-accent-soft' : 'border-line hover:border-line-strong'}`} title={problem ?? undefined}>
+			{/* One target over the whole chip: a click adds the pick to the team, and a drag picks it up. */}
+			<div
 				ref={setNodeRef}
-				type='button'
 				{...listeners}
 				{...attributes}
 				aria-disabled={unassignable || undefined}
 				onClick={() => addAndLand(() => addMember(name))}
 				aria-label={`${onTeam ? `${entry.species}, on this team` : `Add ${entry.species} to the team`}${problem ? `. ${problem}` : ''}`}
-				className={`drag-source flex h-full items-center gap-1.5 rounded-l-lg pl-1 pr-1.5 text-left hover:bg-hover ${isDragging ? 'opacity-30' : ''}`}
-			>
-				<PokemonIcon species={entry.species} />
-				<span className='flex flex-col'>
-					<span className='flex items-center gap-1 whitespace-nowrap text-base font-semibold leading-5'>
+				className={`drag-source absolute inset-0 cursor-pointer rounded-lg ${isDragging ? 'opacity-30' : ''}`}
+			/>
+			{/* The text is above the target and lets presses through, except the dropdown, which takes its own. */}
+			<div className={`pointer-events-none relative flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-1 pl-2 ${isDragging ? 'opacity-30' : ''}`}>
+				<span className='flex items-center gap-1.5 whitespace-nowrap'>
+					<PokemonIcon species={entry.species} size={20} />
+					<span className='flex items-center gap-1.5 text-base font-semibold leading-4'>
 						{entry.species}
 						{problem && <Icon name='warning' className='text-danger' />}
 					</span>
-					<span className='flex gap-1.5 whitespace-nowrap text-2xs tabular-nums text-muted'>
-						{pts(costOf(draft.league, entry))}
-						{entry.captain && <span className='font-medium text-accent'>Tera Captain</span>}
-						{!entry.captain && price?.tera != null && captains && <span>Tera {price.tera}</span>}
-					</span>
 				</span>
-			</button>
-			{entry.captain && canTera(draft.settings.format) && (
-				<select
-					aria-label={`Tera type for ${entry.species}`}
-					value={entry.teraType}
-					onChange={(e) => setCaptainType(entry.uid, e.target.value)}
-					className='h-7 rounded-md border border-line bg-bg px-1 text-xs font-medium hover:bg-hover'
-				>
-					<option value=''>Tera type</option>
-					{TERA_TYPES.map((t) => (
-						<option key={t} value={t}>
-							{t}
-						</option>
-					))}
-				</select>
-			)}
-			{captains && (price?.tera != null || entry.captain) && (
-				<IconButton size='sm' icon='captain' label={entry.captain ? 'Unmark as Tera Captain' : 'Make Tera Captain'} selected={entry.captain} onClick={() => setCaptain(entry.uid, !entry.captain)} tooltip='above' />
-			)}
-			<IconButton size='sm' icon='close' label={`Release ${entry.species}`} onClick={() => releasePick(entry.uid)} tooltip='above' />
+				{/* Under the name, on one line: the points, then the Tera type to their right. The indent is the icon plus its gap. */}
+				<span className='flex items-center gap-1.5 whitespace-nowrap pl-[26px] text-2xs leading-4 tabular-nums text-muted'>
+					{pts(costOf(draft.league, entry))}
+					{entry.captain && (
+						<span className='pointer-events-auto relative inline-flex'>
+							<select
+								aria-label={`Tera type for ${entry.species}`}
+								value={entry.teraType}
+								onChange={(e) => setCaptainType(entry.uid, e.target.value)}
+								className='h-5 max-w-[7rem] appearance-none rounded border border-line bg-bg py-0 pl-1.5 pr-5 text-2xs font-medium text-fg hover:bg-hover'
+							>
+								<option value=''>Tera type</option>
+								{TERA_TYPES.map((t) => (
+									<option key={t} value={t}>
+										{t}
+									</option>
+								))}
+							</select>
+							<Icon name='chevron-down' size={12} className='pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-muted' />
+						</span>
+					)}
+				</span>
+			</div>
+			{/* The crown and release sit above the target, so a press on either never reaches it. */}
+			<span className='relative z-10 flex shrink-0 items-center gap-1.5 self-center pr-1'>
+				{captains && (
+					<IconButton size='sm' icon='captain' label={entry.captain ? 'Unmark as Tera Captain' : 'Make Tera Captain'} selected={entry.captain} onClick={() => setCaptain(entry.uid, !entry.captain)} tooltip='above' />
+				)}
+				<IconButton size='sm' icon='close' label={`Release ${entry.species}`} onClick={() => releasePick(entry.uid)} tooltip='above' />
+			</span>
 		</li>
 	);
 }
@@ -94,7 +99,7 @@ export function RosterRow({ className = '' }: { className?: string }) {
 	const draft = useDraft()!;
 	const taken = takenBy(draft);
 	return (
-		<ul aria-label='Roster' className={`scrollbar-none flex min-w-0 items-center gap-2 overflow-x-auto ${className}`}>
+		<ul aria-label='Roster' className={`scrollbar-none flex min-w-0 items-stretch gap-1.5 self-stretch overflow-x-auto overflow-y-hidden my-2 ${className}`}>
 			{draft.roster.map((entry) => (
 				<RosterChip key={entry.uid} entry={entry} draft={draft} taken={taken} />
 			))}

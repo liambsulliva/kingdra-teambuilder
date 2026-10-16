@@ -25,7 +25,10 @@ export async function syncDraft() {
 		if (sheetOf() === sheet) useStore.getState().syncLeague(league);
 		else useStore.getState().setDraftSync({ status: 'idle' });
 	} catch (error) {
-		useStore.getState().setDraftSync({ status: 'error', message: error instanceof Error ? error.message : "Kingdra couldn't read the sheet.", at: useStore.getState().draftSync.at });
+		const message = error instanceof Error ? error.message : "Kingdra couldn't read the sheet.";
+		useStore.getState().setDraftSync({ status: 'error', message, at: useStore.getState().draftSync.at });
+		// The status line only says "Sync failed"; the toast gives the reason, on touch screens too.
+		useStore.getState().toast('error', message);
 	}
 }
 

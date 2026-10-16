@@ -11,6 +11,7 @@ import { accepts, type DragData } from '@/lib/drag';
 import { exportTeam } from '@/lib/showdown';
 import { MAX_TEAM_SIZE, type PokemonSet, type Team } from '@/lib/model';
 import { useStore } from '@/lib/store';
+import { DraftBalance } from '@/components/draft/DraftBalance';
 import { openTeamWithMotion, selectWithLift } from '@/components/motion/choreography';
 import { whenIdle } from '@/lib/idle';
 
@@ -57,6 +58,11 @@ export function TeamLibrary() {
 				<IconButton icon='import' label='Import a Showdown team' onClick={() => setDialog('importTeam')} />
 				<IconButton icon='plus' label='New team' onClick={() => setDialog('newTeam')} />
 			</div>
+			{draftMode && (
+				<div className='px-6 pb-2'>
+					<DraftBalance />
+				</div>
+			)}
 			{searching && (
 				<div className='px-4 pb-2'>
 					<SearchField autoFocus placeholder='Search teams or Pokémon' value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery('')} onKeyDown={(e) => e.key === 'Escape' && setSearching(false)} />

@@ -14,7 +14,7 @@ import { Inspector } from '@/components/inspector/Inspector';
 import { CandidateCard, emptyMessage, ROLE_OPTIONS, SEARCH_PLACEHOLDER, SUPPORT_OPTIONS, tierTabs, useCandidates } from '@/components/browse/BottomPanel';
 import { BoxCell } from '@/components/browse/BoxDrawer';
 import { PartyRow } from '@/components/workspace/PartyRow';
-import { MobileBoard } from '@/components/draft/DraftBoard';
+import { BoardCard, MobileBoard, useBoard } from '@/components/draft/DraftBoard';
 import { DraftSyncView } from '@/components/draft/DraftSyncView';
 import { formatLabel, getSpecies } from '@/lib/dex';
 import { useOpenTeam, useSelectedMember, useStore } from '@/lib/store';
@@ -113,13 +113,28 @@ function BoxGrid() {
 /** Before the first add: the top four suggestions under the empty state, then a way into Browse. */
 function StarterSuggestions({ onSeeAll }: { onSeeAll: () => void }) {
 	const draftMode = useStore((s) => s.draftMode);
-	if (draftMode)
-		return (
-			<button type='button' onClick={onSeeAll} className='self-start pt-2 text-base font-medium text-accent'>
-				Open the draft board
-			</button>
-		);
+	if (draftMode) return <DraftStarters onSeeAll={onSeeAll} />;
 	return <StockStarters onSeeAll={onSeeAll} />;
+}
+
+/** Draft Mode's starters: the first four picks that can go on the team now, roster picks first, then the board. */
+function DraftStarters({ onSeeAll }: { onSeeAll: () => void }) {
+	const { list } = useBoard();
+	const onRoster = list.filter((item) => !item.state.ok && item.state.reason === 'drafted');
+	const open = list.filter((item) => item.state.ok);
+	const picks = [...onRoster, ...open].slice(0, 4);
+	return (
+		<div className='flex flex-col gap-3 pt-2'>
+			<div className='grid grid-cols-2 gap-3'>
+				{picks.map((item) => (
+					<BoardCard key={item.species} item={item} wide />
+				))}
+			</div>
+			<button type='button' onClick={onSeeAll} className='self-start text-base font-medium text-accent'>
+				See all on the board
+			</button>
+		</div>
+	);
 }
 
 function StockStarters({ onSeeAll }: { onSeeAll: () => void }) {
@@ -261,7 +276,8 @@ export function MobileApp() {
 		<div className='flex h-dvh flex-col overflow-hidden'>
 			<header className='flex h-[52px] shrink-0 items-center gap-2 border-b border-line pl-4 pr-2'>
 				<Logo size={32} />
-				<span className='font-head text-[20px] font-bold leading-6'>Kingdra</span>
+				{/* Under 360 px the wordmark goes, so the sign-in button stays on screen with Draft Mode's toggle beside the others. */}
+				<span className='font-head text-[20px] font-bold leading-6 max-[359px]:hidden'>Kingdra</span>
 				<span className='flex-1' />
 				<SpriteToggle />
 				<DraftToggle tooltip='none' />

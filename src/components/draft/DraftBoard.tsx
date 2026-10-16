@@ -13,9 +13,10 @@ import { addAndLand } from '@/components/motion/choreography';
 import { Dex } from '@pkmn/dex';
 import { getSpecies, moveIndex } from '@/lib/dex';
 import type { Team } from '@/lib/model';
-import { balance, hasTera, pickState, suggestions, takenBy, teamSpecies, type PickState } from '@/lib/draft/draft';
+import { costOf, pickState, suggestions, takenBy, teamSpecies, type PickState } from '@/lib/draft/draft';
 import { lastSynced, syncDraft } from '@/lib/draft/sync';
 import { RosterRow } from './Roster';
+import { DraftBalance } from './DraftBalance';
 import type { TierEntry } from '@/lib/draft/types';
 import { useMoveIndex, useRoles } from '@/lib/hooks';
 import { matchesTerms, searchTerms, supportMoveIds } from '@/lib/search';
@@ -93,16 +94,22 @@ const LABEL: Record<Exclude<PickState, { ok: true }>['reason'], string> = {
 	budget: "Can't afford",
 };
 
-const cardLook = 'flex h-[164px] shrink-0 flex-col gap-1.5 rounded-lg border p-3 text-left';
+const cardLook = 'flex h-[164px] shrink-0 flex-col gap-1 rounded-lg border p-3 text-left';
 
 /** A draft board card. Click drafts it; once drafted, click puts it on the team. Taken and banned cards stay put. */
 export const BoardCard = memo(function BoardCard({ item, wide }: { item: BoardItem; wide?: boolean }) {
 	const team = useOpenTeam();
 	const draftPick = useStore((s) => s.draftPick);
 	const addMember = useStore((s) => s.addMember);
+	const league = useStore((s) => s.library.draft?.league);
+	const entry = useStore((s) => s.library.draft?.roster.find((r) => r.species === item.species));
 	const { species, price, state } = item;
 	const drafted = !state.ok && state.reason === 'drafted';
+	// Every card that can't be drafted is disabled. A click on one still says why (draftPick shows the reason).
+	const blocked = !state.ok && !drafted;
 	const unassignable = !state.ok && (state.reason === 'taken' || state.reason === 'banned' || state.reason === 'unlisted');
+	// A drafted captain costs its Tera value, as on the roster and in the balance.
+	const cost = league && entry ? costOf(league, entry) : price.points;
 	const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
 		id: `cand:${species}`,
 		data: { kind: 'candidate', species: teamSpecies(species) },
@@ -110,27 +117,23 @@ export const BoardCard = memo(function BoardCard({ item, wide }: { item: BoardIt
 	});
 	const types = boardSpecies(team, species)?.types ?? [];
 	// A taken card names the coach who has it.
-	const status = state.ok ? null : state.reason === 'taken' ? (item.coach ?? LABEL.taken) : LABEL[state.reason];
+	const status = state.ok ? null : state.reason === 'taken' ? (item.coach ? `Taken by ${item.coach}` : LABEL.taken) : LABEL[state.reason];
 	return (
 		<button
 			ref={setNodeRef}
 			type='button'
 			{...listeners}
 			{...attributes}
-			aria-disabled={unassignable || undefined}
+			aria-disabled={blocked || undefined}
 			title={state.ok ? `Draft ${species}` : state.message}
 			onClick={() => (drafted ? addAndLand(() => addMember(teamSpecies(species))) : draftPick(species))}
 			className={`${cardLook} drag-source transition-colors ${wide ? 'w-full' : 'w-[152px]'} ${
-				isDragging
-					? 'border-dashed border-line-strong opacity-[0.33]'
-					: drafted
-						? 'border-accent bg-accent-soft'
-						: 'border-line bg-bg hover:border-line-strong'
+				isDragging ? 'border-dashed border-line-strong opacity-[0.33]' : drafted ? 'border-accent bg-accent-soft' : 'border-line bg-bg hover:border-line-strong'
 			}`}
 		>
 			<span className='sr-only'>{drafted ? 'Add ' : state.ok ? 'Draft ' : ''}</span>
-			<span className={!state.ok && !drafted ? 'opacity-40 grayscale' : ''}>
-				<CardSprite species={species} />
+			<span className={blocked ? 'opacity-40 grayscale' : ''}>
+				<CardSprite species={species} size={48} />
 			</span>
 			<span className='truncate text-base font-semibold'>{species}</span>
 			<span className='flex gap-1'>
@@ -138,16 +141,17 @@ export const BoardCard = memo(function BoardCard({ item, wide }: { item: BoardIt
 					<TypeBadge key={t} type={t} />
 				))}
 			</span>
-			<span className='flex items-center gap-1.5 text-xs'>
-				<span className='font-semibold tabular-nums'>{pts(price.points)}</span>
+			{/* The price and Tera value on one line, the state on its own, so a long state never clips a price. */}
+			<span className='flex items-center gap-1.5 whitespace-nowrap text-xs'>
+				<span className='font-semibold tabular-nums'>{pts(cost)}</span>
 				{price.tera != null && <span className='tabular-nums text-muted'>Tera {price.tera}</span>}
-				{status && (
-					<span className={`ml-auto inline-flex min-w-0 items-center gap-1 truncate ${drafted ? 'font-medium text-accent' : 'text-muted'}`}>
-						{drafted && <Icon name='check' className='shrink-0' />}
-						<span className='truncate'>{status}</span>
-					</span>
-				)}
 			</span>
+			{status && (
+				<span className={`flex min-w-0 items-center gap-1 text-xs ${drafted ? 'font-medium text-accent' : 'text-muted'}`}>
+					{drafted && <Icon name='check' className='shrink-0' />}
+					<span className='truncate'>{status}</span>
+				</span>
+			)}
 			<span className='sr-only'>{drafted ? ' to the team' : state.ok ? '' : `. ${state.message}`}</span>
 		</button>
 	);
@@ -164,28 +168,6 @@ function useAgo(at: number) {
 	if (min < 1) return 'just now';
 	if (min < 60) return `${min} min ago`;
 	return `${Math.floor(min / 60)} h ago`;
-}
-
-/** Points, picks and Tera Points left. Over budget turns red. */
-export function DraftBalance({ className = '' }: { className?: string }) {
-	const draft = useDraft()!;
-	const b = balance(draft);
-	const stat = (left: number, total: number, unit: string) => (
-		<span className={`whitespace-nowrap tabular-nums ${left < 0 ? 'text-danger' : ''}`}>
-			<span className='font-semibold'>{left}</span>
-			<span className='text-muted'>
-				{' '}
-				of {total} {unit} left
-			</span>
-		</span>
-	);
-	return (
-		<span className={`inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-xs ${className}`}>
-			{stat(b.pointsLeft, draft.settings.points, 'pts')}
-			{stat(b.picksLeft, draft.settings.picks, 'picks')}
-			{hasTera(draft.league) && stat(b.teraLeft, draft.settings.teraPoints, 'Tera Points')}
-		</span>
-	);
 }
 
 /** Sync state, the sync button and the count of sheet changes waiting. A static upload shows that it won't sync. */
@@ -286,7 +268,7 @@ export function DraftBoard() {
 				{/* Sync and the league sheet sit together, as close as the sync label and its button. */}
 				<span className='flex shrink-0 items-center gap-1'>
 					<DraftSyncStatus onChanges={() => setInspector('draftSync')} />
-					<IconButton icon='details' label='League sheet' onClick={() => setDialog('draftSetup')} tooltip='above' tooltipAlign='end' />
+					<IconButton icon='link' label='Replace sheet' onClick={() => setDialog('draftSetup')} tooltip='above' tooltipAlign='end' />
 				</span>
 			</div>
 			<AnimatePresence mode='wait' initial={false}>
@@ -327,11 +309,10 @@ export function MobileBoard({ onChanges }: { onChanges: () => void }) {
 			<div className='flex flex-col gap-2 px-4'>
 				<div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
 					<DraftBalance />
-					<span className='flex-1' />
-					<IconButton icon='details' label='League sheet' onClick={() => setDialog('draftSetup')} tooltip='none' />
 				</div>
-				<div className='flex items-center'>
+				<div className='flex items-center gap-1'>
 					<DraftSyncStatus onChanges={onChanges} />
+					<IconButton icon='link' label='Replace sheet' onClick={() => setDialog('draftSetup')} tooltip='none' />
 				</div>
 				<SearchField placeholder='Search by name, role, type, or move.' value={search} onChange={(e) => setCarousel({ carouselSearch: e.target.value })} onClear={() => setCarousel({ carouselSearch: '' })} />
 				<div className='flex gap-2'>

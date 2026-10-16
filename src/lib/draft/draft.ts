@@ -36,11 +36,20 @@ export function takenBy(draft: Pick<Draft, 'league' | 'settings'>): Map<string, 
 
 export const hasTera = (league: League) => league.tiers.some((t) => t.tera !== null);
 
-/** What a pick costs: its Tera value while it is a Tera Captain (the sheet's own rule), else its points. */
+/**
+ * A Tera Captain's Tera Points: the sheet's Tera value when it gives one, else the Pokémon's own points. Captains map
+ * on to the Pokémon's points, so an 8 and a 2 point captain fill 10 Tera Points, as does one 10 point captain.
+ */
+export const teraCost = (price: TierEntry) => price.tera ?? price.points;
+
+/** Captains are in play when the league has Tera Points to spend on them, or Tera values to price them by. */
+export const captainsOn = (draft: Pick<Draft, 'league' | 'settings'>) => draft.settings.teraPoints > 0 || hasTera(draft.league);
+
+/** What a pick costs: a Tera Captain costs its Tera Points (see teraCost), any other pick its points. */
 export function costOf(league: League, entry: Pick<RosterEntry, 'species' | 'captain'>) {
 	const price = priceOf(league, entry.species);
 	if (!price) return 0;
-	return entry.captain && price.tera !== null ? price.tera : price.points;
+	return entry.captain ? teraCost(price) : price.points;
 }
 
 export function balance(draft: Pick<Draft, 'league' | 'settings' | 'roster'>) {
@@ -48,7 +57,8 @@ export function balance(draft: Pick<Draft, 'league' | 'settings' | 'roster'>) {
 	let tera = 0;
 	for (const entry of draft.roster) {
 		points += costOf(draft.league, entry);
-		if (entry.captain) tera += priceOf(draft.league, entry.species)?.tera ?? 0;
+		const price = entry.captain ? priceOf(draft.league, entry.species) : undefined;
+		if (price) tera += teraCost(price);
 	}
 	return {
 		points,
@@ -156,7 +166,7 @@ export interface Suggestion {
 	key: string;
 	/** The sheet's value for that line; a dismissal holds only while it matches. */
 	value: string;
-	kind: 'add' | 'release' | 'captain' | 'uncaptain';
+	kind: 'add' | 'release' | 'captain' | 'uncaptain' | 'reprice' | 'banned';
 	species: string;
 	message: string;
 }
@@ -169,6 +179,17 @@ export function suggestions(draft: Draft): Suggestion[] {
 	for (const entry of draft.roster) {
 		const coach = taken.get(entry.species);
 		if (coach) out.push({ key: `release:${entry.species}`, value: coach, kind: 'release', species: entry.species, message: `${coach} drafted ${entry.species}. Release it from your roster?` });
+		if (draft.league.banned.includes(entry.species))
+			out.push({ key: `banned:${entry.species}`, value: 'banned', kind: 'banned', species: entry.species, message: `${entry.species} is now banned in this league. It stays on your roster until you release it.` });
+		const price = priceOf(draft.league, entry.species);
+		if (price && price.points !== entry.paid)
+			out.push({
+				key: `reprice:${entry.species}`,
+				value: String(price.points),
+				kind: 'reprice',
+				species: entry.species,
+				message: `${entry.species} is ${points(price.points)} on the sheet now, was ${points(entry.paid)}. Its cost on your roster has updated to match.`,
+			});
 	}
 	for (const pick of mine?.picks ?? []) {
 		const entry = draft.roster.find((r) => r.species === pick.species);
@@ -176,7 +197,8 @@ export function suggestions(draft: Draft): Suggestion[] {
 			out.push({ key: `add:${pick.species}`, value: pick.captain ? 'T' : '', kind: 'add', species: pick.species, message: `The sheet has ${pick.species} on your team. Add it to your roster?` });
 			continue;
 		}
-		if (pick.captain !== entry.captain)
+		// A captain the user marked by hand, for planning, stays marked unless the sheet itself says otherwise.
+		if (pick.captain !== entry.captain && (pick.captain || !entry.planned))
 			out.push({
 				key: `captain:${pick.species}`,
 				value: pick.captain ? 'T' : '',
@@ -186,6 +208,65 @@ export function suggestions(draft: Draft): Suggestion[] {
 			});
 	}
 	return out.filter((s) => draft.dismissed[s.key] !== s.value);
+}
+
+/**
+ * Why a pick can't be a Tera Captain as things stand, or null. `current` is what the pick costs now as a plain
+ * pick: 0 when it isn't on the roster yet. The user's own captain marks and the sheet's both go through here.
+ */
+export function captainRefusal(draft: Pick<Draft, 'league' | 'settings' | 'roster'>, species: string, current: number): string | null {
+	const price = priceOf(draft.league, species);
+	if (!price) return `${species} isn't on the draft board`;
+	const cost = teraCost(price);
+	const b = balance(draft);
+	if (cost > b.teraLeft) return `${species} needs ${cost} Tera Points and you have ${b.teraLeft} left`;
+	if (cost - current > b.pointsLeft) return `As a Tera Captain ${species} costs ${cost} pts, more than you have left`;
+	return null;
+}
+
+/**
+ * Why a sync change can't land yet, or null. A sheet pick or captain mark that would go past the points, picks or
+ * Tera Points waits, with this reason, until the user frees room. Releases and acknowledgements never wait.
+ */
+export function syncRefusal(draft: Pick<Draft, 'league' | 'settings' | 'roster'>, change: Suggestion): string | null {
+	const { species } = change;
+	if (change.kind === 'add') {
+		const price = priceOf(draft.league, species);
+		const coach = takenBy(draft).get(species);
+		if (draft.league.banned.includes(species)) return `${species} is banned in this league`;
+		if (coach) return `${coach} drafted ${species}`;
+		if (!price) return `${species} isn't on the draft board`;
+		const b = balance(draft);
+		if (b.picksLeft <= 0) return `Your roster is full at ${draft.settings.picks} picks`;
+		if (change.value === 'T') return captainRefusal(draft, species, 0);
+		if (price.points > b.pointsLeft) return `${species} costs ${price.points} pts and you have ${b.pointsLeft} left`;
+		return null;
+	}
+	if (change.kind === 'captain') {
+		const entry = draft.roster.find((r) => r.species === species);
+		return entry ? captainRefusal(draft, species, costOf(draft.league, entry)) : null;
+	}
+	return null;
+}
+
+/** The draft with one sync change applied. A release is not handled here: it may take a pick off a team, which the store checks. */
+export function withSuggestion(draft: Draft, change: Suggestion): Draft {
+	const { roster } = draft;
+	switch (change.kind) {
+		case 'add':
+			return roster.some((r) => r.species === change.species)
+				? draft
+				: { ...draft, roster: [...roster, newRosterEntry(change.species, priceOf(draft.league, change.species)?.points ?? 0, change.value === 'T')] };
+		case 'captain':
+		case 'uncaptain':
+			return { ...draft, roster: roster.map((r) => (r.species === change.species ? { ...r, captain: change.kind === 'captain' } : r)) };
+		case 'reprice':
+			return { ...draft, roster: roster.map((r) => (r.species === change.species ? { ...r, paid: Number(change.value) } : r)) };
+		case 'banned':
+			return { ...draft, dismissed: { ...draft.dismissed, [change.key]: change.value } };
+		default:
+			return draft;
+	}
 }
 
 /** The draft a confirmed setup starts, or the existing one re-read against a new sheet. Picks and teams are kept. */
@@ -204,4 +285,6 @@ export function startDraft(league: League, settings: DraftSettings, previous?: D
 	};
 }
 
-export const newRosterEntry = (species: string, captain = false): RosterEntry => ({ uid: uid(), species, captain, teraType: '' });
+export const newRosterEntry = (species: string, paid: number, captain = false): RosterEntry => ({ uid: uid(), species, captain, teraType: '', paid, planned: false });
+
+const points = (n: number) => `${n} ${n === 1 ? 'pt' : 'pts'}`;
