@@ -6,7 +6,8 @@ import { NumberBox, SearchField, Select } from '@/components/ui/controls';
 import { TypeBadge } from '@/components/ui/TypeBadge';
 import { abilitiesFor, fieldsFor, generationFor, getSpecies, itemsFor, naturesFor, searchItems, typesForGen } from '@/lib/dex';
 import type { PokemonSet, Team } from '@/lib/model';
-import { useStore, type InspectorView } from '@/lib/store';
+import { teamSpecies } from '@/lib/draft/draft';
+import { useDraft, useStore, type InspectorView } from '@/lib/store';
 import { landOn } from '@/components/motion/choreography';
 import { NatureText } from './StatsView';
 
@@ -129,7 +130,20 @@ export function NatureView({ team, member }: { team: Team; member: PokemonSet })
 
 export function TeraView({ team, member }: { team: Team; member: PokemonSet }) {
 	const apply = useApply(member);
+	const draft = useDraft();
 	const types = [...typesForGen(team.gen), 'Stellar'];
+	// In Draft Mode a roster Tera Captain's type is set on the roster, so its team members show it locked.
+	const captain = draft?.roster.find((r) => r.captain && teamSpecies(r.species) === member.species);
+	if (captain)
+		return (
+			<div className='flex flex-col gap-3'>
+				<Heading title='Tera type' hint='Set on the draft roster' />
+				{member.teraType ? <TypeBadge type={member.teraType} /> : <span className='text-base text-muted'>No type yet</span>}
+				<p className='text-xs text-muted'>
+					{member.species} is a Tera Captain. Change its Tera type on the roster, which keeps this team in step.
+				</p>
+			</div>
+		);
 	return (
 		<div className='flex flex-col gap-3'>
 			<Heading title='Tera type' hint='Defaults to the first type when empty' />

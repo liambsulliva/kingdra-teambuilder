@@ -78,6 +78,10 @@ export interface RosterEntry {
 	species: string;
 	captain: boolean;
 	teraType: string;
+	/** The sheet's points for this pick when the user last saw them. A new price is a sync suggestion until acknowledged. */
+	paid: number;
+	/** A captain the user marked by hand, for planning. The sheet's "no captain" doesn't clear it. */
+	planned: boolean;
 }
 
 /** The one draft a user keeps: the league, their roster and the battle teams built from it. */

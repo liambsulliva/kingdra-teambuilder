@@ -5,6 +5,7 @@ import type { Draft, League, RosterEntry } from './types';
 export function normalizeDraft(input: unknown): Draft | null {
 	const d = input as Partial<Draft> | null;
 	if (!d || typeof d !== 'object' || !d.league || !d.settings || !Array.isArray(d.league.tiers)) return null;
+	const league = d.league;
 	const teams: Team[] = (Array.isArray(d.teams) ? d.teams : [])
 		.filter((t): t is Team => !!t && typeof t === 'object')
 		.map((t) => ({
@@ -27,7 +28,15 @@ export function normalizeDraft(input: unknown): Draft | null {
 		},
 		roster: (Array.isArray(d.roster) ? d.roster : [])
 			.filter((r): r is RosterEntry => !!r && typeof r.species === 'string')
-			.map((r) => ({ uid: r.uid || uid(), species: r.species, captain: !!r.captain, teraType: typeof r.teraType === 'string' ? r.teraType : '' })),
+			.map((r) => ({
+				uid: r.uid || uid(),
+				species: r.species,
+				captain: !!r.captain,
+				teraType: typeof r.teraType === 'string' ? r.teraType : '',
+				// A pick saved before prices were recorded is priced as the sheet has it now, so it raises no suggestion.
+				paid: typeof r.paid === 'number' ? r.paid : (league.tiers.find((t) => t.species === r.species)?.points ?? 0),
+				planned: !!r.planned,
+			})),
 		teams,
 		openTeamId: teams.some((t) => t.id === d.openTeamId) ? d.openTeamId! : teams[0].id,
 		dismissed: d.dismissed && typeof d.dismissed === 'object' ? { ...d.dismissed } : {},

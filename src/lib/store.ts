@@ -17,7 +17,7 @@ import {
 	type Team,
 } from './model';
 import { abilitiesFor, canUseSpecies, defaultAbility, defaultLevel, formatLabel, formatsForGen, getSpecies } from './dex';
-import { balance, costOf, entriesFor, newRosterEntry, pickState, priceOf, rosterSet, startDraft, teamRefusal, teamSpecies, type Suggestion } from './draft/draft';
+import { canTera, captainRefusal, costOf, entriesFor, newRosterEntry, pickState, priceOf, rosterSet, startDraft, syncRefusal, teamRefusal, teamSpecies, withSuggestion, type Suggestion } from './draft/draft';
 import type { Draft, DraftSettings, League } from './draft/types';
 
 export type InspectorView =
@@ -325,6 +325,19 @@ export const useStore = create<Store>()((set, get) => {
 		get().toast('error', why);
 		return true;
 	};
+
+	/**
+	 * The roster's Tera type for a captain is the one its team members use: the team builder shows it locked. Only in
+	 * Draft Mode, and only in formats that Terastallize.
+	 */
+	const followRosterTera = (species: string, teraType: string) =>
+		set((s) => {
+			const draft = s.library.draft;
+			if (!s.draftMode || !draft || !canTera(draft.settings.format)) return {};
+			const name = teamSpecies(species);
+			const teams = s.library.teams.map((t) => ({ ...t, members: t.members.map((m) => (m.species === name ? { ...m, teraType } : m)) }));
+			return { library: touch({ ...s.library, teams }) };
+		});
 
 	const updateDraft = (fn: (draft: Draft) => Draft) =>
 		set((s) => (s.library.draft ? { library: touch({ ...s.library, draft: fn(s.library.draft) }) } : {}));
@@ -902,7 +915,7 @@ export const useStore = create<Store>()((set, get) => {
 				get().toast('error', state.message);
 				return false;
 			}
-			updateDraft((d) => ({ ...d, roster: [...d.roster, newRosterEntry(species)] }));
+			updateDraft((d) => ({ ...d, roster: [...d.roster, newRosterEntry(species, priceOf(d.league, species)?.points ?? 0)] }));
 			return true;
 		},
 		releasePick: (entryUid) => {
@@ -922,49 +935,59 @@ export const useStore = create<Store>()((set, get) => {
 			const draft = get().library.draft;
 			const entry = draft?.roster.find((r) => r.uid === entryUid);
 			if (!draft || !entry || entry.captain === captain) return;
-			if (captain) {
-				const price = priceOf(draft.league, entry.species);
-				const b = balance(draft);
-				const why =
-					price?.tera == null
-						? `${entry.species} can't be a Tera Captain in this league`
-						: price.tera > b.teraLeft
-							? `${entry.species} needs ${price.tera} Tera Points and you have ${b.teraLeft} left`
-							: price.tera - costOf(draft.league, entry) > b.pointsLeft
-								? `As a Tera Captain ${entry.species} costs ${price.tera} pts, more than you have left`
-								: null;
-				if (why) {
-					get().toast('error', why);
-					return;
-				}
+			const why = captain ? captainRefusal(draft, entry.species, costOf(draft.league, entry)) : null;
+			if (why) {
+				get().toast('error', why);
+				return;
 			}
-			updateDraft((d) => ({ ...d, roster: d.roster.map((r) => (r.uid === entryUid ? { ...r, captain } : r)) }));
+			// Marking a captain by hand makes it a plan: the sheet's own marks can then only add captains, not clear this one.
+			updateDraft((d) => ({ ...d, roster: d.roster.map((r) => (r.uid === entryUid ? { ...r, captain, planned: captain } : r)) }));
+			if (captain && entry.teraType) followRosterTera(entry.species, entry.teraType);
 		},
-		setCaptainType: (entryUid, teraType) =>
-			updateDraft((d) => ({ ...d, roster: d.roster.map((r) => (r.uid === entryUid ? { ...r, teraType } : r)) })),
+		setCaptainType: (entryUid, teraType) => {
+			const entry = get().library.draft?.roster.find((r) => r.uid === entryUid);
+			updateDraft((d) => ({ ...d, roster: d.roster.map((r) => (r.uid === entryUid ? { ...r, teraType } : r)) }));
+			if (entry?.captain) followRosterTera(entry.species, teraType);
+		},
 		acceptSuggestion: (suggestion) => {
 			const draft = get().library.draft;
 			if (!draft) return;
-			const entry = draft.roster.find((r) => r.species === suggestion.species);
-			if (suggestion.kind === 'add') {
-				// The sheet already counts this pick, so it joins even past the budget the app keeps.
-				updateDraft((d) => ({ ...d, roster: [...d.roster, newRosterEntry(suggestion.species, suggestion.value === 'T')] }));
-			} else if (suggestion.kind === 'release' && entry) get().releasePick(entry.uid);
-			else if (entry) updateDraft((d) => ({ ...d, roster: d.roster.map((r) => (r.uid === entry.uid ? { ...r, captain: suggestion.kind === 'captain' } : r)) }));
+			if (suggestion.kind === 'release') {
+				const entry = draft.roster.find((r) => r.species === suggestion.species);
+				if (entry) get().releasePick(entry.uid);
+				return;
+			}
+			const why = syncRefusal(draft, suggestion);
+			if (why) return get().toast('error', why);
+			updateDraft((d) => withSuggestion(d, suggestion));
 		},
 		acceptAllSuggestions: (suggestions) => {
-			const draft = get().library.draft;
+			const s = get();
+			const draft = s.library.draft;
 			if (!draft) return;
-			const releases = suggestions.filter((x) => x.kind === 'release').map((x) => draft.roster.find((r) => r.species === x.species)?.uid).filter((x): x is string => !!x);
-			updateDraft((d) => {
-				let roster = d.roster;
-				for (const x of suggestions) {
-					if (x.kind === 'add' && !roster.some((r) => r.species === x.species)) roster = [...roster, newRosterEntry(x.species, x.value === 'T')];
-					if (x.kind === 'captain' || x.kind === 'uncaptain') roster = roster.map((r) => (r.species === x.species ? { ...r, captain: x.kind === 'captain' } : r));
-				}
-				return { ...d, roster };
-			});
-			if (releases.length) dropPicks(releases);
+			const onTeam = (species: string) => s.library.teams.some((t) => t.members.some((m) => m.species === teamSpecies(species)));
+			// The changes are applied in order, on a copy, so each one is checked against the room the last left.
+			// Releases go first: a free pick gives its points back before the picks that need them.
+			let working = draft;
+			let waiting = 0;
+			for (const x of suggestions) {
+				if (x.kind !== 'release') continue;
+				const entry = working.roster.find((r) => r.species === x.species);
+				if (!entry) continue;
+				// A pick a team uses keeps its confirm: it stays listed, and the toast says so.
+				if (onTeam(x.species)) waiting++;
+				else working = { ...working, roster: working.roster.filter((r) => r.uid !== entry.uid) };
+			}
+			const refused: string[] = [];
+			for (const x of suggestions) {
+				if (x.kind === 'release') continue;
+				const why = syncRefusal(working, x);
+				if (why) refused.push(why);
+				else working = withSuggestion(working, x);
+			}
+			updateDraft(() => working);
+			if (refused.length) get().toast('error', `${refused.length === 1 ? '1 sync change waits' : `${refused.length} sync changes wait`}. ${refused[0]}.`);
+			if (waiting) get().toast('error', `${waiting === 1 ? 'A pick is' : `${waiting} picks are`} on a team. Release ${waiting === 1 ? 'it' : 'them'} one at a time to confirm.`);
 		},
 		dismissSuggestion: (suggestion) => updateDraft((d) => ({ ...d, dismissed: { ...d.dismissed, [suggestion.key]: suggestion.value } })),
 	};
