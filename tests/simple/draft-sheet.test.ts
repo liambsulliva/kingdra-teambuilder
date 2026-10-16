@@ -1,4 +1,3 @@
-import { File as NodeFile } from 'node:buffer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '@/app/api/draft/sheet/route';
 import { parseLeague, resolveSpecies } from '@/lib/draft/league';
@@ -104,10 +103,17 @@ describe('GET /api/draft/sheet', () => {
 });
 
 describe('POST /api/draft/sheet', () => {
-	// Next's edge Request polyfill (loaded by next/server) can't parse multipart bodies under test, so the route
-	// gets a form that holds Node's File, which is what it reads: `get('file')`, then the file's size, name and bytes.
+	// Next's edge Request polyfill (loaded by next/server) can't parse multipart bodies under test, so the route gets a
+	// form stand-in. The route only reads `get('file')` and then the file's name, size and bytes, so a plain object
+	// with those is enough. It avoids the File class, which not every Node runtime exports from `node:buffer`.
 	const upload = (field: string, bytes: Buffer | string, filename = 'League.xlsx') => {
-		const fields = new Map<string, unknown>([[field, new NodeFile([bytes], filename)]]);
+		const body = Buffer.from(bytes);
+		const file = {
+			name: filename,
+			size: body.length,
+			arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
+		};
+		const fields = new Map<string, unknown>([[field, file]]);
 		return POST({ formData: async () => ({ get: (k: string) => fields.get(k) ?? null }) } as unknown as Request);
 	};
 
