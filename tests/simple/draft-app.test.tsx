@@ -161,6 +161,24 @@ describe('Draft Mode in the app', () => {
 		expect(hasText('Latias is a Tera Captain.')).toBe(true);
 	});
 
+	it('keeps a captain unmarkable when the league has no Tera Points to price it by', async () => {
+		const noTera = league().tiers.map((t) => ({ ...t, tera: null }));
+		const lib = draftLibrary([pick('Latias', 8, true)], { tiers: noTera });
+		lib.draft!.settings.teraPoints = 0;
+		enterDraft(lib);
+		await renderApp();
+		expect(queryByLabel('Unmark as Tera Captain')).not.toBeNull();
+	});
+
+	it('focuses Cancel, not Release, when a release confirm opens', async () => {
+		const entry = pick('Latias', 8);
+		enterDraft(draftLibrary([entry], {}, ['Latias']));
+		await renderApp();
+		s().releasePick(entry.uid);
+		await flush();
+		expect((document.activeElement as HTMLElement | null)?.textContent).toBe('Cancel');
+	});
+
 	it('says why a sync failed, in a toast, not only in a tooltip', async () => {
 		mockApi({
 			'/api/draft/sheet': () =>

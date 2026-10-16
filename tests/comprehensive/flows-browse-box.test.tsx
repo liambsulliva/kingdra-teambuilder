@@ -254,7 +254,8 @@ describe('the PC Box', () => {
 		await click(button('Box', panel()));
 		expect(drawer()).toBeTruthy();
 	};
-	const count = () => drawer()!.textContent!.match(/(\d+) \/ 30/)![1];
+	// The count is its own span, "N / 30", so the match doesn't pick up digits from neighbouring text.
+	const count = () => [...drawer()!.querySelectorAll('span')].find((el) => /^\d+ \/ 30$/.test(el.textContent ?? ''))!.textContent!.match(/^(\d+)/)![1];
 
 	it('opens and closes from the Box button, the close button, Escape and the backdrop', async () => {
 		await openBox();
