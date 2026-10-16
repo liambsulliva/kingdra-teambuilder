@@ -4,7 +4,7 @@ import { exportTeam } from '@/lib/showdown';
 import { newSet, type Library } from '@/lib/model';
 import { useStore } from '@/lib/store';
 import { auth, clipboard, mockApi, seedLocalLibrary } from '../helpers/env';
-import { allByLabel, blur, button, byLabel, byName, click, flush, hasText, key, openDialog, queryButton, queryByLabel, renderApp, select, type, wait } from '../helpers/render';
+import { allByLabel, blur, button, byLabel, byName, click, flush, hasText, key, openDialog, queryButton, queryByLabel, renderApp, select, type, waitFor } from '../helpers/render';
 import { buildStressLibrary, clone, type StressLibrary } from '../fixtures/library';
 
 const s = () => useStore.getState();
@@ -255,9 +255,14 @@ describe('the open team', () => {
 		const first = lib.teams[0].members[0];
 		mockApi({ '/api/validate': () => ({ byMember: { [first.uid]: ['a', 'b'] }, team: ['c'], count: 3 }) });
 		s().updateSet(first.uid, { level: 99 });
-		await wait(700);
-		const badge = card(open().id).querySelector('[title="3 legality issues"]');
-		expect(badge?.textContent).toBe('3');
+		// Validation waits 600 ms after the edit renders, so poll for the badge instead of sleeping a fixed time.
+		// On a slow runner the render and timer can run past any fixed wait.
+		const badge = await waitFor(() => {
+			const el = card(open().id).querySelector('[title="3 legality issues"]');
+			if (!el) throw new Error('the legality badge has not appeared yet');
+			return el;
+		}, 5000);
+		expect(badge.textContent).toBe('3');
 	});
 });
 
