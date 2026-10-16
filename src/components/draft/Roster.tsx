@@ -85,7 +85,8 @@ function RosterChip({ entry, draft, taken }: { entry: RosterEntry; draft: Draft;
 			</div>
 			{/* The crown and release sit above the target, so a press on either never reaches it. */}
 			<span className='relative z-10 flex shrink-0 items-center gap-1.5 self-center pr-1'>
-				{captains && (
+				{/* A captain stays unmarkable even if the league has no Tera Points left to price it by. */}
+				{(captains || entry.captain) && (
 					<IconButton size='sm' icon='captain' label={entry.captain ? 'Unmark as Tera Captain' : 'Make Tera Captain'} selected={entry.captain} onClick={() => setCaptain(entry.uid, !entry.captain)} tooltip='above' />
 				)}
 				<IconButton size='sm' icon='close' label={`Release ${entry.species}`} onClick={() => releasePick(entry.uid)} tooltip='above' />

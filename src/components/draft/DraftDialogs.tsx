@@ -247,8 +247,11 @@ export function ReleasePickDialog() {
 			</p>
 			<div className='flex flex-wrap items-center gap-2 pt-1'>
 				<span className='flex-1' />
-				<Button onClick={close}>Cancel</Button>
-				<button type='button' autoFocus onClick={confirmRelease} className='squishy inline-flex h-8 items-center gap-1.5 rounded-md bg-danger px-3 text-base font-medium text-white'>
+				{/* Cancel takes the focus: Enter on a release confirm should not release the pick. */}
+				<Button autoFocus onClick={close}>
+					Cancel
+				</Button>
+				<button type='button' onClick={confirmRelease} className='squishy inline-flex h-8 items-center gap-1.5 rounded-md bg-danger px-3 text-base font-medium text-white'>
 					<Icon name='trash' />
 					Release
 				</button>
