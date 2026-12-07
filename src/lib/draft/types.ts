@@ -1,9 +1,10 @@
 import type { Team } from '../model';
 
-/** Where the league comes from. A Google Sheet is re-read; an uploaded file never changes. */
+/** Where the league comes from. A Google Sheet is re-read; an uploaded file or Drafteon export never changes. */
 export type LeagueSource =
 	| { kind: 'google'; sheetId: string; url: string }
-	| { kind: 'file'; name: string };
+	| { kind: 'file'; name: string }
+	| { kind: 'drafteon'; leagueId: string; url: string };
 
 /** One draftable Pokémon and its price. */
 export interface TierEntry {

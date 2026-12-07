@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseDrafteon } from '@/lib/draft/drafteon';
 import { googleSheetId, parseLeague } from '@/lib/draft/league';
 import type { League } from '@/lib/draft/types';
 
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
 	}
 }
 
-/** POST a form with an .xlsx `file`: the league in that file, read once. */
+/** POST a form with an .xlsx or Drafteon export .json `file`: the league in that file, read once. */
 export async function POST(request: Request) {
 	let file: FormDataEntryValue | null;
 	try {
@@ -58,6 +59,15 @@ export async function POST(request: Request) {
 	if (file.size > MAX_BYTES) return fail('This file is over 10 MB, which is more than Kingdra reads.', 413);
 	try {
 		const name = file.name || 'league.xlsx';
+		if (/\.json$/i.test(name)) {
+			let data: unknown;
+			try {
+				data = JSON.parse(await file.text());
+			} catch {
+				return fail("This isn't Kingdra's Drafteon export. Run the script on your league's Drafteon page and paste what it copies.", 422);
+			}
+			return NextResponse.json({ league: parseDrafteon(data) });
+		}
 		const league = parseLeague(Buffer.from(await file.arrayBuffer()), { kind: 'file', name }, name.replace(/\.xlsx$/i, '').trim());
 		return NextResponse.json({ league });
 	} catch (error) {

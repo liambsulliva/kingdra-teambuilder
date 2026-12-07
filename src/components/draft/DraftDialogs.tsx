@@ -1,12 +1,14 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { CodeBlock } from '@/components/ui/CodeBlock';
 import { Button, NumberBox, Select } from '@/components/ui/controls';
 import { Dialog, Field } from '@/components/shell/Dialogs';
 import { costOf, defaultSettings, DRAFT_MODE_FORMATS, teamSpecies } from '@/lib/draft/draft';
 import { fetchLeague, uploadLeague } from '@/lib/draft/client';
-import type { DraftSettings, Found, League } from '@/lib/draft/types';
+import { DRAFTEON_SCRIPT } from '@/lib/draft/drafteonScript';
+import type { DraftSettings, Found, League, LeagueSource } from '@/lib/draft/types';
 import { useStore } from '@/lib/store';
 
 /** "A", "A and B", "A, B and C". */
@@ -28,22 +30,63 @@ function sourceHint(found: Found[], value: number) {
 	return others.length ? `${head} ${others.map((f) => `${f.where} says ${f.value}`).join('. ')}.` : head;
 }
 
+const SOURCES: Record<LeagueSource['kind'], { icon: IconName; title: string; note: string }> = {
+	google: { icon: 'link', title: 'League sheet', note: 'Live Google Sheet. Kingdra keeps it current.' },
+	file: { icon: 'upload', title: 'Uploaded league', note: "Uploaded file. It won't update." },
+	drafteon: { icon: 'import', title: 'Drafteon league', note: 'Drafteon export, so import it again to see new picks.' },
+};
+
 function SourceLine({ league }: { league: League }) {
-	const live = league.source.kind === 'google';
+	const look = SOURCES[league.source.kind];
 	return (
 		<div className='flex items-center gap-2 rounded-md border border-line px-3 py-2'>
-			<Icon name={live ? 'link' : 'upload'} className='shrink-0 text-muted' />
+			<Icon name={look.icon} className='shrink-0 text-muted' />
 			<div className='flex min-w-0 flex-1 flex-col'>
-				<span className='truncate text-base font-semibold'>{league.title || (live ? 'League sheet' : 'Uploaded league')}</span>
-				<span className='text-xs text-muted'>{live ? 'Live Google Sheet. Kingdra keeps it current.' : "Uploaded file. It won't update."}</span>
+				<span className='truncate text-base font-semibold'>{league.title || look.title}</span>
+				<span className='text-xs text-muted'>{look.note}</span>
 			</div>
-			{league.source.kind === 'google' && (
+			{league.source.kind !== 'file' && (
 				<a href={league.source.url} target='_blank' rel='noreferrer' className='inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline'>
 					Open
 					<Icon name='external' />
 				</a>
 			)}
 		</div>
+	);
+}
+
+/** Drafteon has no public API, so the viewer runs Kingdra's script on drafteon.com with their own session and pastes back what it copies. */
+function DrafteonImport({ busy, disabled, onImport }: { busy: boolean; disabled: boolean; onImport: (text: string) => void }) {
+	const [copyFailed, setCopyFailed] = useState(false);
+	const [output, setOutput] = useState('');
+	return (
+		<ol className='flex list-decimal flex-col gap-3 rounded-md border border-line py-3 pl-8 pr-3 text-xs'>
+			<li className='flex flex-col gap-2'>
+				<span>Copy this script.</span>
+				<CodeBlock code={DRAFTEON_SCRIPT} copyLabel='Copy script' onCopyFailed={() => setCopyFailed(true)} />
+				{copyFailed && <span className='text-danger'>Kingdra couldn&apos;t copy the script, so select it and copy it by hand.</span>}
+			</li>
+			<li>
+				Sign in to drafteon.com and open your league&apos;s Draft Pool. Open the browser console (Ctrl+Shift+J, or Cmd+Option+J on a Mac), paste the script and press Enter. The script copies the league to your clipboard.
+			</li>
+			<li className='flex flex-col gap-2'>
+				<span>Come back here and paste what it copied.</span>
+				<textarea
+					value={output}
+					onChange={(e) => setOutput(e.target.value)}
+					rows={3}
+					spellCheck={false}
+					aria-label='Script output'
+					placeholder='{"kingdra":"drafteon", ...}'
+					className='min-w-0 resize-y rounded-md border border-line bg-bg px-3 py-2 font-mono text-[11px] outline-none placeholder:text-muted focus:border-accent'
+				/>
+				<span>
+					<Button variant='accent' icon='import' disabled={disabled || !output.trim()} onClick={() => onImport(output.trim())}>
+						{busy ? 'Reading' : 'Import league'}
+					</Button>
+				</span>
+			</li>
+		</ol>
 	);
 }
 
@@ -55,12 +98,13 @@ function SetupForm() {
 	const [league, setLeague] = useState<League | null>(current?.league ?? null);
 	const [settings, setSettings] = useState<DraftSettings | null>(current?.settings ?? null);
 	const [link, setLink] = useState(current?.league.source.kind === 'google' ? current.league.source.url : '');
-	const [busy, setBusy] = useState<'link' | 'file' | null>(null);
+	const [busy, setBusy] = useState<'link' | 'file' | 'drafteon' | null>(null);
 	const [error, setError] = useState('');
+	const [drafteonOpen, setDrafteonOpen] = useState(false);
 	const file = useRef<HTMLInputElement>(null);
 	const fresh = league !== current?.league;
 
-	const load = async (kind: 'link' | 'file', run: () => Promise<League>) => {
+	const load = async (kind: 'link' | 'file' | 'drafteon', run: () => Promise<League>) => {
 		setBusy(kind);
 		setError('');
 		try {
@@ -108,7 +152,7 @@ function SetupForm() {
 				</span>
 			</form>
 			<div className='flex flex-col gap-2'>
-				<div className='flex items-center gap-2'>
+				<div className='flex flex-wrap items-center gap-2'>
 					<input
 						ref={file}
 						type='file'
@@ -123,10 +167,16 @@ function SetupForm() {
 					<Button icon='upload' disabled={!!busy} onClick={() => file.current?.click()}>
 						{busy === 'file' ? 'Reading' : 'Upload an .xlsx file'}
 					</Button>
+					<Button icon='import' disabled={!!busy} aria-expanded={drafteonOpen} onClick={() => setDrafteonOpen((o) => !o)}>
+						Import from Drafteon
+					</Button>
 				</div>
+				{drafteonOpen && (
+					<DrafteonImport busy={busy === 'drafteon'} disabled={!!busy} onImport={(text) => load('drafteon', () => uploadLeague(new File([text], 'drafteon.json', { type: 'application/json' })))} />
+				)}
 				<p className='flex items-start gap-1.5 text-xs text-muted'>
 					<Icon name='warning' className='mt-px shrink-0' />
-					An uploaded file is a snapshot. Kingdra won&apos;t see later picks or rule changes. Use a Google Sheets link to stay current.
+					An upload or Drafteon import is a snapshot, so Kingdra won&apos;t see later picks or rule changes until you import again. Use a Google Sheets link to stay current.
 				</p>
 			</div>
 			{error && (
