@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Button, NumberBox, Select } from '@/components/ui/controls';
 import { Dialog, Field } from '@/components/shell/Dialogs';
-import { costOf, defaultSettings, teamSpecies } from '@/lib/draft/draft';
+import { costOf, defaultSettings, DRAFT_MODE_FORMATS, teamSpecies } from '@/lib/draft/draft';
 import { fetchLeague, uploadLeague } from '@/lib/draft/client';
 import type { DraftSettings, Found, League } from '@/lib/draft/types';
 import { useStore } from '@/lib/store';
@@ -12,6 +12,12 @@ import { useStore } from '@/lib/store';
 /** "A", "A and B", "A, B and C". */
 export const listOf = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
+
+/** Whether the format follows the Rules tab. */
+function formatHint(league: League, format: string) {
+	if (league.rules.format === format) return 'From the Rules tab.';
+	return 'National Dex allows Pokémon, moves and items from past games.';
+}
 
 /** Where the sheet states a figure, and whether its places disagree. */
 function sourceHint(found: Found[], value: number) {
@@ -74,7 +80,7 @@ function SetupForm() {
 		<div className='flex flex-col gap-5'>
 			<p role='note' className='flex items-start gap-1.5 rounded-md border border-line px-3 py-2 text-xs'>
 				<Icon name='about' className='mt-px shrink-0 text-accent' />
-				Draft Mode supports Pokémon Champions OU only for now. Other formats are coming later.
+				Draft Mode supports Pokémon Champions OU and Champions National Dex for now. Other formats are coming later.
 			</p>
 			<form
 				className='flex flex-col gap-2'
@@ -137,6 +143,9 @@ function SetupForm() {
 						<p className='text-xs text-muted'>Your roster and teams stay. Kingdra prices your picks against this sheet and flags any that no longer fit.</p>
 					)}
 					<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+						<Field label='Format' hint={formatHint(league, settings.format)}>
+							<Select label='Format' value={settings.format} options={[...DRAFT_MODE_FORMATS]} onChange={(format) => patch({ format })} />
+						</Field>
 						<Field label='Coach' hint={settings.coach ? "Other coaches' picks become unavailable. Your own picks on the sheet become suggestions." : 'Every Pokémon stays available, whoever has drafted it.'}>
 							<Select
 								label='Coach'

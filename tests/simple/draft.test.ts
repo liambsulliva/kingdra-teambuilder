@@ -35,22 +35,30 @@ const draft = (over: Partial<Draft> = {}): Draft => ({
 	...over,
 });
 
-describe('draft mode supports Pokémon Champions OU only', () => {
-	it('recognises Champions OU and nothing else', () => {
+describe('draft mode supports Champions OU and Champions National Dex', () => {
+	it('recognises the two Champions draft formats and nothing else', () => {
 		expect(isSupported('gen9championsou')).toBe(true);
+		expect(isSupported('gen9championsnatdexdraft')).toBe(true);
 		expect(isSupported('gen9championsdraft')).toBe(false);
 		expect(isSupported('gen9draft')).toBe(false);
 		expect(isSupported('gen9ou')).toBe(false);
 		expect(isSupported(undefined)).toBe(false);
 	});
 
-	it('always sets up Champions OU, whatever the Rules tab names', () => {
-		expect(defaultSettings(league()).format).toBe('gen9championsou');
+	it('follows the Rules tab when it names a supported format, else Champions OU', () => {
+		expect(defaultSettings(league({ rules: { ...league().rules, format: 'gen9championsnatdexdraft' } })).format).toBe('gen9championsnatdexdraft');
 		expect(defaultSettings(league({ rules: { ...league().rules, format: 'gen9natdexdraft' } })).format).toBe('gen9championsou');
 		expect(defaultSettings(league({ rules: { ...league().rules, format: null } })).format).toBe('gen9championsou');
 	});
 
-	it('moves a saved draft in another format onto Champions OU', () => {
+	it('keeps the format the user picked when the sheet is replaced', () => {
+		const previous = { format: 'gen9championsnatdexdraft', points: 95, picks: 11, coach: null };
+		expect(defaultSettings(league({ rules: { ...league().rules, format: 'gen9championsou' } }), previous).format).toBe('gen9championsnatdexdraft');
+	});
+
+	it('keeps a saved National Dex draft and moves other formats onto Champions OU', () => {
+		const natdex = normalizeDraft({ ...draft(), settings: { ...draft().settings, format: 'gen9championsnatdexdraft' }, teams: [{ id: 't', name: 'Week 1', members: [] }] });
+		expect(natdex?.teams[0].format).toBe('gen9championsnatdexdraft');
 		const saved = normalizeDraft({ ...draft(), settings: { ...draft().settings, format: 'gen9ou' }, teams: [{ id: 't', name: 'Week 1', members: [] }] });
 		expect(saved?.settings.format).toBe('gen9championsou');
 		expect(saved?.teams[0].format).toBe('gen9championsou');

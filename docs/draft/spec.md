@@ -21,7 +21,7 @@ Reference for the affordances: the 2024 draft planner at commit `97b9fd3` (point
 | `Data` | `Total Points:` budget cells; team names by coach. |
 | `Rules` | Free text. The format line ("Champions OU format"), level, item rule, bans ("Baton Pass is Banned") and clauses (OHKO, Species, Sleep on/off, Evasion, Moody). The pick range comes from "You have N points to draft A-B Pokemon". |
 
-- **Pokémon Champions OU only (for now).** The setup dialog says so up front and has no format select: every draft is Champions OU, whatever the Rules tab names. A saved draft in another format is moved to Champions OU on load.
+- **Pokémon Champions OU and Champions National Dex (for now).** The setup dialog says so up front and has a Format select with those two. It starts on the format the Rules tab names when that's one of them, else Champions OU, and replacing the sheet keeps the user's pick. Champions National Dex allows every Pokémon, move and item from past games, at level 50 with Stat Points. A saved draft in another format is moved to Champions OU on load.
 - **No Tera Captains or Tera Points.** Champions can't Terastallize, so the sheet's Tera values, `T` marks and Tera budget are not read, and picks always cost their board points.
 - Names are resolved against the dex with aliases (`Tauros-Aqua` → `Tauros-Paldea-Aqua`, `Basculegion-F`) and a close-match fallback for typos (`Halwucha-Mega` → `Hawlucha-Mega`). Anything still unmatched is listed in the dialog and skipped.
 - Budgets that disagree (Rules says 85 points, Data/Drafts say 95) are all shown in the dialog, with the cells preferred over the prose, and every value can be edited before confirming.

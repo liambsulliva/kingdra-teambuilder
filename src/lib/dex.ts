@@ -14,6 +14,8 @@ import champions from './data/champions.json';
 /** Pokémon Champions formats (Showdown's `champions` mod, built on gen 9). */
 export const isChampions = (team: Pick<Team, 'format'>) =>
 	team.format.startsWith('gen9champions');
+/** Champions formats limited to the Champions dex; Champions National Dex keeps every Pokémon, move and item. */
+const championsDexOnly = (team: Pick<Team, 'format'>) => isChampions(team) && !team.format.includes('natdex');
 const CHAMPIONS_TIER = champions.species as Record<string, string>;
 const CHAMPIONS_ITEMS = new Set(champions.items);
 
@@ -188,7 +190,7 @@ function listSpecies(team: Pick<Team, 'mode' | 'gen' | 'format'>): Specie[] {
 		!s.isMega &&
 		!s.isPrimal &&
 		s.forme !== 'Gmax';
-	if (team.mode === 'competitive' && isChampions(team))
+	if (team.mode === 'competitive' && championsDexOnly(team))
 		return [...gen.species].filter(
 			(s) => usable(s) && s.name in CHAMPIONS_TIER
 		);
@@ -362,7 +364,7 @@ async function findLearnableMoves(
 	level: number
 ): Promise<Move[]> {
 	const gen = generationFor(team);
-	if (team.mode === 'competitive' && isChampions(team)) {
+	if (team.mode === 'competitive' && championsDexOnly(team)) {
 		const sets = await loadChampionsLearnsets();
 		const ids =
 			sets[species] ?? sets[gen.species.get(species)?.baseSpecies ?? ''];
@@ -408,7 +410,7 @@ export function moveIndex(team: Pick<Team, 'mode' | 'gen' | 'format'>): Promise<
 }
 
 async function buildMoveIndex(team: Pick<Team, 'mode' | 'gen' | 'format'>) {
-	const champions = team.mode === 'competitive' && isChampions(team) ? await loadChampionsLearnsets() : null;
+	const champions = team.mode === 'competitive' && championsDexOnly(team) ? await loadChampionsLearnsets() : null;
 	const level = defaultLevel(team);
 	const index = new Map<string, ReadonlySet<string>>();
 	for (const [i, s] of speciesFor(team).entries()) {
@@ -431,7 +433,7 @@ export function getMove(team: Team, name: string) {
 export function itemsFor(team: Team) {
 	const items = [...generationFor(team).items];
 	return (
-		isChampions(team) ? items.filter((i) => CHAMPIONS_ITEMS.has(i.name)) : items
+		championsDexOnly(team) ? items.filter((i) => CHAMPIONS_ITEMS.has(i.name)) : items
 	).sort((a, b) => a.name.localeCompare(b.name));
 }
 
