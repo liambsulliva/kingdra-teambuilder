@@ -7,12 +7,13 @@
 	},
 	"scripts": {
 		"dev": "next dev",
-		"build": "npm run lint && npm run test:comprehensive && next build",
+		"build": "npm run lint && npm run typecheck && npm run test:comprehensive && next build",
 		"start": "next start",
 		"lint": "eslint .",
 		"test": "vitest --project unit --project simple",
 		"test:simple": "vitest run --project unit --project simple",
-		"test:comprehensive": "vitest run"
+		"test:comprehensive": "vitest run",
+		"typecheck": "tsc --noEmit && tsc -p tsconfig.sw.json"
 	},
 	"dependencies": {
 		"@clerk/nextjs": "^7.7.6",

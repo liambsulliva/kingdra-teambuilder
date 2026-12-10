@@ -2,21 +2,37 @@
 //   - alpha bounding boxes for PokeAPI Gen VIII icons (68×56 canvases)
 //   - alpha bounding boxes for every 40×30 cell of Showdown's icon sheet
 //   - PokeAPI ids for alternate formes (ids above 10000)
-// Run with: node scripts/build-sprite-data.mjs
+// Run with: node scripts/build-sprite-data.mts
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
 const OUT = path.resolve('src/lib/data/sprite-data.json');
-const ICON_URL = (id) =>
+const ICON_URL = (id: number) =>
 	`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-viii/icons/${id}.png`;
 const SHEET_URL = 'https://play.pokemonshowdown.com/sprites/pokemonicons-sheet.png';
 
-function decodePng(buf) {
+interface Image {
+	w: number;
+	h: number;
+	/** The alpha of one pixel, 0 to 255. */
+	alpha: (x: number, y: number) => number;
+}
+
+/** Left, top, right, bottom. */
+type Box = [number, number, number, number];
+
+/** Samples per pixel, by PNG color type. */
+const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+
+function decodePng(buf: Buffer): Image {
 	let pos = 8;
-	let w, h, bd, ct;
-	let trns = null;
-	const idat = [];
+	let w = 0;
+	let h = 0;
+	let bd = 0;
+	let ct = -1;
+	let trns: Buffer | null = null;
+	const idat: Buffer[] = [];
 	while (pos < buf.length) {
 		const len = buf.readUInt32BE(pos);
 		const type = buf.toString('ascii', pos + 4, pos + 8);
@@ -30,7 +46,8 @@ function decodePng(buf) {
 		else if (type === 'tRNS') trns = data;
 		pos += 12 + len;
 	}
-	const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct];
+	const channels = CHANNELS[ct];
+	if (!channels || !w || !h) throw new Error('Not a PNG with a readable header');
 	const bitsPerPixel = bd * channels;
 	const stride = Math.ceil((w * bitsPerPixel) / 8);
 	const bytesPerPixel = Math.max(1, bitsPerPixel >> 3);
@@ -61,13 +78,13 @@ function decodePng(buf) {
 		cur.copy(out, y * stride);
 		prev = cur;
 	}
-	const sample = (y, i) => {
+	const sample = (y: number, i: number) => {
 		if (bd === 8) return out[y * stride + i];
 		if (bd === 16) return out[y * stride + i * 2];
 		const bit = i * bd;
 		return (out[y * stride + (bit >> 3)] >> (8 - bd - (bit & 7))) & ((1 << bd) - 1);
 	};
-	const alpha = (x, y) => {
+	const alpha = (x: number, y: number) => {
 		if (ct === 6) return sample(y, x * 4 + 3);
 		if (ct === 4) return sample(y, x * 2 + 1);
 		if (ct === 3) {
@@ -85,7 +102,7 @@ function decodePng(buf) {
 	return { w, h, alpha };
 }
 
-function bbox(img, x0 = 0, y0 = 0, w = img.w, h = img.h) {
+function bbox(img: Image, x0 = 0, y0 = 0, w = img.w, h = img.h): Box | null {
 	let minX = w, minY = h, maxX = -1, maxY = -1;
 	for (let y = 0; y < h; y++)
 		for (let x = 0; x < w; x++)
@@ -98,7 +115,7 @@ function bbox(img, x0 = 0, y0 = 0, w = img.w, h = img.h) {
 	return maxX < 0 ? null : [minX, minY, maxX + 1, maxY + 1];
 }
 
-async function fetchBuffer(url) {
+async function fetchBuffer(url: string): Promise<Buffer | null> {
 	for (let attempt = 0; attempt < 3; attempt++) {
 		const res = await fetch(url);
 		if (res.status === 404) return null;
@@ -107,21 +124,16 @@ async function fetchBuffer(url) {
 	throw new Error(`Failed to fetch ${url}`);
 }
 
-async function pool(items, size, fn) {
-	const results = [];
-	let next = 0;
+async function pool<Item>(items: Item[], size: number, fn: (item: Item) => Promise<void>) {
+	const queue = items.values();
 	await Promise.all(
 		Array.from({ length: size }, async () => {
-			while (next < items.length) {
-				const i = next++;
-				results[i] = await fn(items[i]);
-			}
+			for (const item of queue) await fn(item);
 		})
 	);
-	return results;
 }
 
-const gen8 = {};
+const gen8: Record<number, Box> = {};
 const nums = Array.from({ length: 905 }, (_, i) => i + 1);
 await pool(nums, 16, async (num) => {
 	const buf = await fetchBuffer(ICON_URL(num));
@@ -131,8 +143,10 @@ await pool(nums, 16, async (num) => {
 });
 console.log(`gen8 icons: ${Object.keys(gen8).length}`);
 
-const sheet = decodePng(await fetchBuffer(SHEET_URL));
-const sheetBoxes = {};
+const sheetPng = await fetchBuffer(SHEET_URL);
+if (!sheetPng) throw new Error(`Nothing at ${SHEET_URL}`);
+const sheet = decodePng(sheetPng);
+const sheetBoxes: Record<string, Box> = {};
 for (let top = 0; top + 30 <= sheet.h; top += 30)
 	for (let left = 0; left + 40 <= sheet.w; left += 40) {
 		const box = bbox(sheet, left, top, 40, 30);
@@ -140,8 +154,20 @@ for (let top = 0; top + 30 <= sheet.h; top += 30)
 	}
 console.log(`sheet cells: ${Object.keys(sheetBoxes).length}`);
 
-const list = await (await fetch('https://pokeapi.co/api/v2/pokemon?limit=2000')).json();
-const formIds = {};
+/** The part of PokeAPI's list this reads. */
+interface PokemonList {
+	results: { name: string; url: string }[];
+}
+const isPokemonList = (value: unknown): value is PokemonList =>
+	typeof value === 'object' &&
+	value !== null &&
+	'results' in value &&
+	Array.isArray(value.results) &&
+	value.results.every((item) => typeof item?.name === 'string' && typeof item?.url === 'string');
+
+const list: unknown = await (await fetch('https://pokeapi.co/api/v2/pokemon?limit=2000')).json();
+if (!isPokemonList(list)) throw new Error("PokeAPI's list isn't in the shape this script reads");
+const formIds: Record<string, number> = {};
 for (const { name, url } of list.results) {
 	const id = Number(url.split('/').filter(Boolean).pop());
 	if (id > 10000) formIds[name] = id;

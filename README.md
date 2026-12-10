@@ -107,7 +107,7 @@ Kingdra has no service worker and doesn't work offline, so the installed app sti
 
 Gen 9 teams can use four Pokémon Champions formats: Champions OU, Champions UU, Champions BSS and Champions VGC 2026. They play at level 50 with Stat Points (32 per stat, 66 in total) instead of EVs and IVs, and without Tera.
 
-The `@pkmn` packages don't include the Champions mod yet. Validation uses upstream `pokemon-showdown` instead, and [`scripts/build-champions-data.mjs`](scripts/build-champions-data.mjs) copies its legal species, tiers, items (Mega Stones included) and learnsets into `src/lib/data`. Run it again after you update `pokemon-showdown`.
+The `@pkmn` packages don't include the Champions mod yet. Validation uses upstream `pokemon-showdown` instead, and [`scripts/build-champions-data.mts`](scripts/build-champions-data.mts) copies its legal species, tiers, items (Mega Stones included) and learnsets into `src/lib/data`. Run it again after you update `pokemon-showdown`.
 
 ## Draft mode
 
@@ -148,22 +148,23 @@ Start the dev server on http://localhost:3000:
 npm run dev
 ```
 
-| Command                      | What it does                                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------- |
-| `npm run dev`                | Starts the dev server                                                                               |
-| `npm run build`              | Lints, runs the full test suite, then runs `next build`. A failing test fails the build.            |
-| `npm run start`              | Serves the production build                                                                         |
-| `npm run lint`               | Runs ESLint                                                                                         |
-| `npm test`                   | Runs the unit and simple tests in watch mode                                                        |
-| `npm run test:simple`        | Runs the unit and simple tests once (about 2 s)                                                     |
-| `npm run test:comprehensive` | Runs every test, including the stress suite over 32 seeded teams and 100 boxed Pokémon (about 15 s) |
+| Command                      | What it does                                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `npm run dev`                | Starts the dev server                                                                                 |
+| `npm run build`              | Lints, type-checks, runs the full test suite, then runs `next build`. A failing step fails the build. |
+| `npm run start`              | Serves the production build                                                                           |
+| `npm run lint`               | Runs ESLint                                                                                           |
+| `npm run typecheck`          | Type-checks the app, the scripts and the service worker                                               |
+| `npm test`                   | Runs the unit and simple tests in watch mode                                                          |
+| `npm run test:simple`        | Runs the unit and simple tests once (about 2 s)                                                       |
+| `npm run test:comprehensive` | Runs every test, including the stress suite over 32 seeded teams and 100 boxed Pokémon (about 15 s)   |
 
 The comprehensive suite prints its seed. Replay a run with `STRESS_SEED=<n> npm run test:comprehensive`. [`tests/README.md`](tests/README.md) lists every flow the tests pin.
 
 Two scripts regenerate bundled data:
 
-- [`scripts/build-sprite-data.mjs`](scripts/build-sprite-data.mjs) precomputes icon bounding boxes and PokeAPI form IDs into `src/lib/data/sprite-data.json`, so the browser never measures images.
-- [`scripts/build-champions-data.mjs`](scripts/build-champions-data.mjs) regenerates the Champions data.
+- [`scripts/build-sprite-data.mts`](scripts/build-sprite-data.mts) precomputes icon bounding boxes and PokeAPI form IDs into `src/lib/data/sprite-data.json`, so the browser never measures images.
+- [`scripts/build-champions-data.mts`](scripts/build-champions-data.mts) regenerates the Champions data.
 
 Production runs on Vercel. With a live Clerk key, [`src/proxy.ts`](src/proxy.ts) forwards Clerk's Frontend API through `/__clerk`. Startup timings and the rules that keep edits fast are in [`docs/performance.md`](docs/performance.md).
 

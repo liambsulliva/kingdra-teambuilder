@@ -1,0 +1,12 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["es2022", "webworker", "webworker.iterable"],
+		"types": [],
+		"allowJs": true,
+		"checkJs": true,
+		"strict": true,
+		"noEmit": true
+	},
+	"include": ["public/sw.js"]
+}
