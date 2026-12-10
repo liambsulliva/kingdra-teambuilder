@@ -22,7 +22,7 @@
 		"@pkmn/dex": "^0.10.11",
 		"@pkmn/img": "^0.3.4",
 		"@pkmn/sets": "^5.2.0",
-		"mongoose": "^8.24.7",
+		"mongoose": "^9.13.4",
 		"motion": "^14.0.0",
 		"next": "^16.4.5",
 		"pokemon-showdown": "^0.11.11",
