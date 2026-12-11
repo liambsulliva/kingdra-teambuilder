@@ -61,16 +61,16 @@ function DrafteonImport({ busy, disabled, onImport }: { busy: boolean; disabled:
 	const [output, setOutput] = useState('');
 	return (
 		<ol className='flex list-decimal flex-col gap-3 rounded-md border border-line py-3 pl-8 pr-3 text-xs'>
-			<li className='flex flex-col gap-2'>
-				<span>Copy this script.</span>
+			<li className='space-y-2'>
+				<p>Copy this script.</p>
 				<CodeBlock code={DRAFTEON_SCRIPT} copyLabel='Copy script' onCopyFailed={() => setCopyFailed(true)} />
-				{copyFailed && <span className='text-danger'>Kingdra couldn&apos;t copy the script, so select it and copy it by hand.</span>}
+				{copyFailed && <p className='text-danger'>Kingdra couldn&apos;t copy the script, so select it and copy it by hand.</p>}
 			</li>
 			<li>
 				Sign in to drafteon.com and open your league&apos;s Draft Pool. Open the browser console (Ctrl+Shift+J, or Cmd+Option+J on a Mac), paste the script and press Enter. The script copies the league to your clipboard.
 			</li>
-			<li className='flex flex-col gap-2'>
-				<span>Come back here and paste what it copied.</span>
+			<li className='space-y-2'>
+				<p>Come back here and paste what it copied.</p>
 				<textarea
 					value={output}
 					onChange={(e) => setOutput(e.target.value)}
@@ -78,13 +78,13 @@ function DrafteonImport({ busy, disabled, onImport }: { busy: boolean; disabled:
 					spellCheck={false}
 					aria-label='Script output'
 					placeholder='{"kingdra":"drafteon", ...}'
-					className='min-w-0 resize-y rounded-md border border-line bg-bg px-3 py-2 font-mono text-[11px] outline-none placeholder:text-muted focus:border-accent'
+					className='block w-full resize-y rounded-md border border-line bg-bg px-3 py-2 font-mono text-[11px] outline-none placeholder:text-muted focus:border-accent'
 				/>
-				<span>
+				<div>
 					<Button variant='accent' icon='import' disabled={disabled || !output.trim()} onClick={() => onImport(output.trim())}>
 						{busy ? 'Reading' : 'Import league'}
 					</Button>
-				</span>
+				</div>
 			</li>
 		</ol>
 	);
