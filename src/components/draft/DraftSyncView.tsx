@@ -3,13 +3,13 @@
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/controls';
 import { PokemonIcon } from '@/components/pokemon/PokemonIcon';
-import { acceptable, addRefusal, allSuggestions, suggestions } from '@/lib/draft/draft';
+import { acceptable, addRefusal, allSuggestions, siteOf, suggestions } from '@/lib/draft/draft';
 import { useDraft, useStore } from '@/lib/store';
 
 /** What to say when nothing is waiting. Dismissed changes are hidden, not settled, so they get their own line. */
-function idleNote(total: number, coach: string | null) {
-	if (total) return 'All changes are dismissed. They stay hidden until their lines change on the sheet.';
-	if (coach) return 'No changes waiting from the sheet.';
+function idleNote(total: number, coach: string | null, site: string) {
+	if (total) return `All changes are dismissed. They stay hidden until their lines change on ${site}.`;
+	if (coach) return `No changes waiting from ${site}.`;
 	return null;
 }
 
@@ -24,7 +24,8 @@ export function DraftSyncView() {
 	const takeable = useMemo(() => (draft ? acceptable(draft, list) : []), [draft, list]);
 	if (!draft) return null;
 	const coach = draft.settings.coach;
-	const note = idleNote(total, coach);
+	const site = siteOf(draft.league).replace('The', 'the');
+	const note = idleNote(total, coach, site);
 	return (
 		<div className='flex flex-col gap-4'>
 			<div className='flex items-center gap-2'>
@@ -38,7 +39,7 @@ export function DraftSyncView() {
 			</div>
 			<p className='text-xs text-muted'>
 				{coach
-					? 'Changes between your current roster and the sheet. Your roster can differ from the sheet, so plan ahead as you like.'
+					? `Changes between your current roster and ${site}. Your roster can differ from ${site}, so plan ahead as you like.`
 					: "You aren't a coach in this league, so every Pokémon is open to you. Pick your coach in the league sheet settings to compare your own picks."}
 			</p>
 			{list.length ? (

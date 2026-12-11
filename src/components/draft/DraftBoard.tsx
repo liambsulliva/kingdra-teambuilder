@@ -13,7 +13,7 @@ import { addAndLand } from '@/components/motion/choreography';
 import { Dex } from '@pkmn/dex';
 import { getSpecies, moveIndex } from '@/lib/dex';
 import type { Team } from '@/lib/model';
-import { balance, pickState, suggestions, takenBy, teamSpecies, type PickState } from '@/lib/draft/draft';
+import { balance, pickState, siteOf, suggestions, takenBy, teamSpecies, type PickState } from '@/lib/draft/draft';
 import { lastSynced, syncDraft } from '@/lib/draft/sync';
 import { RosterRow } from './Roster';
 import type { TierEntry } from '@/lib/draft/types';
@@ -202,7 +202,7 @@ export function DraftSyncStatus({ onChanges }: { onChanges: () => void }) {
 					onClick={onChanges}
 					className='squishy inline-flex h-7 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 text-xs font-medium text-accent'
 				>
-					{waiting} {waiting === 1 ? 'change' : 'changes'} on the sheet
+					{waiting} {waiting === 1 ? 'change' : 'changes'} on {siteOf(draft.league).replace('The', 'the')}
 				</button>
 			)}
 			{live ? (

@@ -19,8 +19,8 @@ const api: Record<string, unknown> = {
 	],
 	[`leagues/${LEAGUE}/seasons/${SEASON}`]: { ID: SEASON, Name: 'Season 2', DraftBudget: 95, MaxTeamDraftCount: 11, DraftboardID: BOARD, Draftboard: { ID: BOARD, FormatID: 'fmt_natdex' } },
 	[`leagues/${LEAGUE}/seasons/${SEASON}/teams`]: [
-		{ ID: 'tea_me', TeamName: 'Seadras', Manager: { ID: 'u1', Username: 'Liam', Email: 'x' } },
-		{ ID: 'tea_rival', TeamName: 'Rivals', Manager: { ID: 'u2', Username: 'Rival' } },
+		{ ID: 'tea_me', Name: 'Seadras', Manager: { ID: 'u1', Username: 'Liam', Email: 'x' } },
+		{ ID: 'tea_rival', Name: 'Rivals', Manager: { ID: 'u2', Username: 'Rival' } },
 	],
 	[`leagues/${LEAGUE}/seasons/${SEASON}/trades`]: [
 		{ PokemonID: 'pok_chomp', FromDraftboardID: BOARD, ToTeamID: 'tea_rival', OrderNumber: 1 },
@@ -78,7 +78,7 @@ describe('Drafteon import', () => {
 		const data = JSON.parse(copied);
 		expect(data).toMatchObject({ kingdra: 'drafteon', season: { ID: SEASON, DraftBudget: 95 }, format: { Name: 'NatDex', MoveRuleset: 'CHAMPIONS' } });
 		expect(data.pokemon[0]).toEqual({ ID: 'pok_chomp', Name: 'GARCHOMP', Variant: null, State: 'ALLOWED', Points: 17 });
-		expect(data.teams[0]).toEqual({ ID: 'tea_me', TeamName: 'Seadras', Manager: { Username: 'Liam' } });
+		expect(data.teams[0]).toEqual({ ID: 'tea_me', Name: 'Seadras' });
 		expect(data.myTeamID).toBe('tea_me');
 		expect(copied).not.toContain('Email');
 	});
@@ -96,24 +96,24 @@ describe('Drafteon import', () => {
 		expect(league.banned).toEqual(['Koraidon']);
 		expect(league.unmatched).toEqual(['MISSINGNOPE GLITCH']);
 		expect(league.coaches).toEqual([
-			{ name: 'Liam', picks: [{ species: 'Charizard-Mega-X' }] },
-			{ name: 'Rival', picks: [{ species: 'Garchomp' }, { species: 'Tauros-Paldea-Aqua' }] },
+			{ name: 'Seadras', picks: [{ species: 'Charizard-Mega-X' }] },
+			{ name: 'Rivals', picks: [{ species: 'Garchomp' }, { species: 'Tauros-Paldea-Aqua' }] },
 		]);
 		expect(league.budget).toEqual({ points: [{ value: 95, where: 'Drafteon season settings' }], picks: [{ value: 11, where: 'Drafteon season settings' }] });
 		expect(league.rules.format).toBe('gen9championsnatdexdraft');
 		expect(league.rules.custom).toEqual(expect.arrayContaining(['Species Clause', '-Baton Pass', '-Koraidon']));
 		expect(league.rules.notEnforced).toEqual(['Bring a snack']);
-		expect(defaultSettings(league)).toMatchObject({ format: 'gen9championsnatdexdraft', points: 95, picks: 11, coach: 'Liam' });
+		expect(defaultSettings(league)).toMatchObject({ format: 'gen9championsnatdexdraft', points: 95, picks: 11, coach: 'Seadras' });
 	});
 
-	it('names a coach by their team when the export has no manager, and picks nobody as you', () => {
+	it('starts with no coach when the export names no team as yours', () => {
 		const league = parseDrafteon({
 			kingdra: 'drafteon',
 			version: 1,
 			url: '',
 			league: { ID: LEAGUE, RulesMarkdown: '- OHKO Clause' },
 			season: {},
-			teams: [{ ID: 't1', TeamName: 'Solo' }],
+			teams: [{ ID: 't1', Name: 'Solo' }],
 			trades: [{ PokemonID: 'p1', FromDraftboardID: 'b', ToTeamID: 't1', OrderNumber: 1 }],
 			pokemon: [{ ID: 'p1', Name: 'PELIPPER', State: 'DRAFTED', Points: 5 }],
 			format: { Name: 'Draft', MoveRuleset: 'GEN9' },

@@ -34,7 +34,7 @@ export const DRAFTEON_SCRIPT = `(async () => {
 		url: location.origin + '/leagues/' + id + '/draftpool',
 		league: { ID: league.ID, Name: league.Name, RulesMarkdown: league.RulesMarkdown },
 		season: { ID: season.ID, Name: season.Name, DraftBudget: season.DraftBudget, MaxTeamDraftCount: season.MaxTeamDraftCount },
-		teams: all(teams).map((t) => ({ ID: t.ID, TeamName: t.TeamName, Manager: { Username: t.Manager?.Username } })),
+		teams: all(teams).map((t) => ({ ID: t.ID, Name: t.Name })),
 		myTeamID: mine ? mine.ID : null,
 		trades: all(trades).map((t) => ({ PokemonID: t.PokemonID, FromDraftboardID: t.FromDraftboardID, FromTeamID: t.FromTeamID, ToTeamID: t.ToTeamID, ToDraftboardID: t.ToDraftboardID, OrderNumber: t.OrderNumber, CreatedAt: t.CreatedAt })),
 		pokemon: pokemon.map((p) => ({ ID: p.ID, Name: p.Name, Variant: p.Variant, State: p.State, Points: p.Points })),

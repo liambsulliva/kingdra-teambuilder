@@ -6,7 +6,7 @@ import { CodeBlock } from '@/components/ui/CodeBlock';
 import { Keys } from '@/components/ui/Keys';
 import { Button, NumberBox, Select } from '@/components/ui/controls';
 import { Dialog, Field } from '@/components/shell/Dialogs';
-import { costOf, defaultSettings, DRAFT_MODE_FORMATS, teamSpecies } from '@/lib/draft/draft';
+import { costOf, defaultSettings, DRAFT_MODE_FORMATS, fillsRoster, teamSpecies } from '@/lib/draft/draft';
 import { fetchLeague, uploadLeague } from '@/lib/draft/client';
 import { DRAFTEON_SCRIPT } from '@/lib/draft/drafteonScript';
 import type { DraftSettings, Found, League, LeagueSource } from '@/lib/draft/types';
@@ -21,6 +21,11 @@ const picks = (n: number) => `${n} ${n === 1 ? 'pick' : 'picks'}`;
 function formatHint(league: League, format: string) {
 	if (league.rules.format === format) return 'From the Rules tab.';
 	return 'National Dex allows Pokémon, moves and items from past games.';
+}
+
+function coachHint(coach: string | null, isFilling: boolean) {
+	if (!coach) return 'Every Pokémon stays available, whoever has drafted it.';
+	return isFilling ? "Other coaches' picks become unavailable, and yours go on your roster." : 'Your roster stays as it is, and any changes to your picks wait in Draft sync.';
 }
 
 /** Where the sheet states a figure, and whether its places disagree. */
@@ -117,8 +122,6 @@ function SetupForm() {
 	const [error, setError] = useState('');
 	const [drafteonOpen, setDrafteonOpen] = useState(false);
 	const file = useRef<HTMLInputElement>(null);
-	// on for an empty roster, and the user's call once they have picks of their own
-	const [addPicks, setAddPicks] = useState(!current?.roster.length);
 	const fresh = league !== current?.league;
 
 	const load = async (kind: 'link' | 'file' | 'drafteon', run: () => Promise<League>) => {
@@ -141,7 +144,6 @@ function SetupForm() {
 	};
 	const patch = (p: Partial<DraftSettings>) => setSettings((s) => (s ? { ...s, ...p } : s));
 	const coaches = league?.coaches ?? [];
-	const newPicks = coaches.find((c) => c.name === settings?.coach)?.picks.filter((p) => !current?.roster.some((r) => r.species === p.species)).length ?? 0;
 
 	return (
 		<div className='flex flex-col gap-5'>
@@ -214,19 +216,13 @@ function SetupForm() {
 						<Field label='Format' hint={formatHint(league, settings.format)}>
 							<Select label='Format' value={settings.format} options={[...DRAFT_MODE_FORMATS]} onChange={(format) => patch({ format })} />
 						</Field>
-						<Field label='Coach' hint={settings.coach ? "Other coaches' picks become unavailable." : 'Every Pokémon stays available, whoever has drafted it.'}>
+						<Field label='Coach' hint={coachHint(settings.coach, fillsRoster(current, league, settings))}>
 							<Select
 								label='Coach'
 								value={settings.coach ?? ''}
 								options={[{ value: '', label: "I'm not a coach in this league" }, ...coaches.map((c) => ({ value: c.name, label: `${c.name} (${picks(c.picks.length)})` }))]}
 								onChange={(v) => patch({ coach: v || null })}
 							/>
-							{newPicks > 0 && (
-								<label className='flex cursor-pointer items-center gap-2 text-xs'>
-									<input type='checkbox' checked={addPicks} onChange={(e) => setAddPicks(e.target.checked)} className='size-4 shrink-0 accent-accent' />
-									Add {picks(newPicks)} to my roster
-								</label>
-							)}
 						</Field>
 					</div>
 					<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
@@ -271,7 +267,7 @@ function SetupForm() {
 			<div className='flex flex-wrap items-center gap-2 pt-1'>
 				<span className='flex-1' />
 				<Button onClick={() => setDialog(null)}>Cancel</Button>
-				<Button variant='accent' icon='draft' disabled={!league || !settings || !!busy} onClick={() => league && settings && confirmDraft(league, settings, addPicks && newPicks > 0)}>
+				<Button variant='accent' icon='draft' disabled={!league || !settings || !!busy} onClick={() => league && settings && confirmDraft(league, settings)}>
 					{current ? 'Save' : 'Start drafting'}
 				</Button>
 			</div>

@@ -29,7 +29,7 @@ export function normalizeDraft(input: unknown): Draft | null {
 		},
 		roster: (Array.isArray(d.roster) ? d.roster : [])
 			.filter((r): r is RosterEntry => !!r && typeof r.species === 'string')
-			.map((r) => ({ uid: r.uid || uid(), species: r.species })),
+			.map((r) => ({ uid: r.uid || uid(), species: r.species, ...(r.dropped ? { dropped: true as const } : {}) })),
 		teams,
 		openTeamId: teams.some((t) => t.id === d.openTeamId) ? d.openTeamId! : teams[0].id,
 		dismissed: d.dismissed && typeof d.dismissed === 'object' ? { ...d.dismissed } : {},

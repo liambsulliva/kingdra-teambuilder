@@ -75,6 +75,8 @@ export interface DraftSettings {
 export interface RosterEntry {
 	uid: string;
 	species: string;
+	/** The league had this on the user's team and a later read doesn't, so Draft sync suggests releasing it. */
+	dropped?: true;
 }
 
 /** The one draft a user keeps: the league, their roster and the battle teams built from it. */

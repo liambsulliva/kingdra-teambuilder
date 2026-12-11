@@ -17,7 +17,7 @@ import {
 	type Team,
 } from './model';
 import { abilitiesFor, canUseSpecies, defaultAbility, defaultLevel, formatLabel, formatsForGen, getSpecies } from './dex';
-import { acceptable, addRefusal, entriesFor, newRosterEntry, pickState, rosterSet, startDraft, teamRefusal, teamSpecies, withCoachPicks, type Suggestion } from './draft/draft';
+import { acceptable, addRefusal, entriesFor, fillsRoster, markDropped, newRosterEntry, pickState, rosterSet, startDraft, suggestions, teamRefusal, teamSpecies, withCoachPicks, type Suggestion } from './draft/draft';
 import type { Draft, DraftSettings, League } from './draft/types';
 
 export type InspectorView =
@@ -165,8 +165,8 @@ interface Actions {
 
 	setDraftMode(on: boolean): void;
 	/** Starts the draft from a confirmed setup, or re-reads it against a new sheet, and enters Draft Mode. */
-	/** `addPicks` puts the chosen coach's picks on the roster too. */
-	confirmDraft(league: League, settings: DraftSettings, addPicks?: boolean): void;
+	/** A league's first import also puts the coach's picks on the roster. Reading it again opens Draft sync on any changes. */
+	confirmDraft(league: League, settings: DraftSettings): void;
 	/** A sync: league data replaces the old at once. The roster is left to the user. */
 	syncLeague(league: League): void;
 	setDraftSync(sync: State['draftSync']): void;
@@ -869,15 +869,17 @@ export const useStore = create<Store>()((set, get) => {
 			writeDraftMode(true);
 			enterDraft();
 		},
-		confirmDraft: (league, settings, addPicks = false) => {
+		confirmDraft: (league, settings) => {
 			const s = get();
 			const previous = s.draftMode ? { ...s.library.draft!, teams: s.library.teams, openTeamId: s.openTeamId } : s.library.draft;
 			const started = startDraft(league, settings, previous);
-			const draft = addPicks ? withCoachPicks(started) : started;
+			const draft = fillsRoster(previous, league, settings) ? withCoachPicks(started) : started;
+			const hasChanges = !!previous && league !== previous.league && suggestions(draft).length > 0;
 			set({ dialog: null, draftSync: { status: 'idle' } });
 			if (s.draftMode) {
 				// A new sheet for the draft on screen: the league and format change in place.
 				set((x) => ({ library: touch({ ...x.library, teams: draft.teams, draft }) }));
+				if (hasChanges) get().setInspector('draftSync');
 				return;
 			}
 			set((x) => ({ library: touch({ ...x.library, draft }) }));
@@ -889,7 +891,7 @@ export const useStore = create<Store>()((set, get) => {
 			if (!draft) return;
 			// A sheet that hasn't changed leaves the library alone, so a sync with nothing new saves nothing.
 			const same = JSON.stringify({ ...draft.league, syncedAt: 0 }) === JSON.stringify({ ...league, syncedAt: 0 });
-			if (!same) updateDraft((d) => ({ ...d, league }));
+			if (!same) updateDraft((d) => ({ ...d, league, roster: markDropped(d.roster, d.league, league, d.settings.coach) }));
 			set({ draftSync: { status: 'idle', at: league.syncedAt } });
 		},
 		setDraftSync: (draftSync) => set({ draftSync }),

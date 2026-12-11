@@ -43,12 +43,11 @@ function formatOf(format: Rec | null) {
 	return /nat\s*dex|national dex/i.test(str(format.Name)) ? 'gen9championsnatdexdraft' : 'gen9championsou';
 }
 
-/** Each team's coach by team id, with the picks left after replaying the season's picks, trades and drops in order, as Drafteon does. */
+/** Each team by its id, as a coach named after the team, with the picks left after replaying the season's picks, trades and drops in order, as Drafteon does. */
 function readCoaches(data: DrafteonExport, speciesById: Map<string, string | null>) {
 	const coachOf = new Map<string, Coach>();
 	list(data.teams).forEach((t, i) => {
-		const name = str(rec(t.Manager).Username) || str(t.TeamName) || `Team ${i + 1}`;
-		coachOf.set(str(t.ID), { name, picks: [] });
+		coachOf.set(str(t.ID), { name: str(t.Name) || `Team ${i + 1}`, picks: [] });
 	});
 	const owner = new Map<string, string>();
 	const moves = list(data.trades).sort((a, b) => (num(a.OrderNumber) ?? 0) - (num(b.OrderNumber) ?? 0) || str(a.CreatedAt).localeCompare(str(b.CreatedAt)));
