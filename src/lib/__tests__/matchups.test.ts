@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { pickAbilities, pickTakes, typeSummary } from '../draft/analysis';
+import {
+	pickAbilities,
+	pickTakes,
+	sidesOf,
+	typeSummary,
+} from '../draft/analysis';
+import type { Draft } from '../draft/types';
 import { damageTaken } from '../matchups';
-import { newTeam } from '../model';
+import { newSet, newTeam } from '../model';
 
 const team = newTeam({ gen: 9, format: 'gen9nationaldex' });
 const pick = (species: string, ability?: string) => ({
@@ -50,5 +56,24 @@ describe('ability-aware matchups', () => {
 			resist: 1,
 			weak: 0,
 		});
+	});
+
+	it("gives a Mega member the Mega's ability, not its base form's set ability", () => {
+		const draft = {
+			league: { coaches: [], tiers: [] },
+			settings: { coach: '' },
+			roster: [],
+		} as unknown as Draft;
+		const charizard = newSet('Charizard', {
+			item: 'Charizardite Y',
+			ability: 'Blaze',
+		});
+		const [, battle] = sidesOf(draft, [{ ...team, members: [charizard] }]);
+		const [mega] = battle.picks;
+		expect(mega).toMatchObject({
+			species: 'Charizard-Mega-Y',
+			ability: undefined,
+		});
+		expect(pickAbilities(team, mega)).toEqual(['Drought']);
 	});
 });

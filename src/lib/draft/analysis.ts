@@ -99,16 +99,15 @@ export interface TypeSummary {
 }
 
 //* the abilities a pick's matchups count, its set ability or every one its species can have
-export const pickAbilities = (team: Context, pick: SidePick): string[] =>
-	pick.ability ? [pick.ability] : Object.values(boardSpecies(team, pick.species)?.abilities ?? {}).filter((a): a is string => !!a);
+export const pickAbilities = (team: Team, pick: SidePick): string[] => (pick.ability ? [pick.ability] : abilitiesOf(team, pick.species));
 
 //* what a pick takes from an attacking type, 1 when the board doesn't know its types
-export const pickTakes = (team: Context, pick: SidePick, attack: string) => {
+export const pickTakes = (team: Team, pick: SidePick, attack: string) => {
 	const types = typesOf(team, pick.species);
 	return types.length ? damageTaken(team, attack, types, pickAbilities(team, pick)) : 1;
 };
 
-export const typeSummary = (team: Context, picks: SidePick[]): TypeSummary[] => {
+export const typeSummary = (team: Team, picks: SidePick[]): TypeSummary[] => {
 	const known = picks.filter((pick) => typesOf(team, pick.species).length);
 	return typesForGen(team.gen).map((type) => {
 		const hits = known.map((pick) => pickTakes(team, pick, type));

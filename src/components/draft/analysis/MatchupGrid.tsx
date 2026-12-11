@@ -1,8 +1,7 @@
 'use client';
 
 import { PokemonIcon } from '@/components/pokemon/PokemonIcon';
-import { effectiveness } from '@/lib/dex';
-import { typesOf, typeSummary, type SidePick } from '@/lib/draft/analysis';
+import { pickTakes, typeSummary, type SidePick } from '@/lib/draft/analysis';
 import type { Team } from '@/lib/model';
 import { TypeGrid, type Tone } from './TypeGrid';
 import { summaryRows } from './summaryRows';
@@ -12,8 +11,8 @@ const LABELS: Record<number, string> = { 0: '0', 0.25: '¼', 0.5: '½', 1: '' };
 
 /** What each pick takes from every attacking type, then the side's totals. */
 export const MatchupGrid = ({ team, picks }: { team: Team; picks: SidePick[] }) => {
-	const rows = picks.map(({ key, species }) => {
-		const types = typesOf(team, species);
+	const rows = picks.map((pick) => {
+		const { key, species } = pick;
 		return {
 			key,
 			head: (
@@ -23,7 +22,7 @@ export const MatchupGrid = ({ team, picks }: { team: Team; picks: SidePick[] }) 
 				</span>
 			),
 			cell: (type: string) => {
-				const x = types.length ? effectiveness(team, type, types) : 1;
+				const x = pickTakes(team, pick, type);
 				return { text: LABELS[x] ?? String(x), tone: toneOf(x), title: `${species} takes ${x}× from ${type}` };
 			},
 		};

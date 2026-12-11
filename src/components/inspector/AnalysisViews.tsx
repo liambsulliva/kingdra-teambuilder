@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Button } from '@/components/ui/controls';
 import { TypeBadge } from '@/components/ui/TypeBadge';
 import { effectiveness, getMove, getSpecies, typesForGen } from '@/lib/dex';
+import { pickTakes } from '@/lib/draft/analysis';
 import { fixKeyFor, planFix } from '@/lib/fixes';
 import { type PokemonSet, type Team } from '@/lib/model';
 import { useStore } from '@/lib/store';
@@ -60,11 +61,16 @@ function FixButton({ team, member, problem }: { team: Team; member: PokemonSet; 
 	);
 }
 
+//* what a member takes from an attacking type, counting abilities only in Draft Mode so the stock app stays as it was
+const memberTakes = (team: Team, m: PokemonSet, attack: string, isDraft: boolean) =>
+	isDraft ? pickTakes(team, { key: m.uid, species: m.species, ability: m.ability || undefined }, attack) : effectiveness(team, attack, getSpecies(team, m.species)?.types ?? []);
+
 /** Weak to and Hits super effectively for a battle team. */
 export function TeamCoverage({ team }: { team: Team }) {
+	const isDraft = useStore((s) => s.draftMode);
 	const types = typesForGen(team.gen);
 	const members = team.members.map((m) => ({ m, s: getSpecies(team, m.species) })).filter((x) => x.s);
-	const weak = types.map((t) => [t, members.filter(({ s }) => effectiveness(team, t, s!.types) > 1).length] as [string, number]);
+	const weak = types.map((t) => [t, members.filter(({ m }) => memberTakes(team, m, t, isDraft) > 1).length] as [string, number]);
 	const hits = types.map(
 		(t) =>
 			[
@@ -80,7 +86,7 @@ export function TeamCoverage({ team }: { team: Team }) {
 	if (!members.length) return <p className='text-base text-muted'>Add Pokémon to see the team&apos;s weaknesses and coverage.</p>;
 	return (
 		<>
-			<Section title='Weak to' sub='Members weak, after immunities'>
+			<Section title='Weak to' sub={isDraft ? 'Members weak, after abilities and immunities' : 'Members weak, after immunities'}>
 				<TypeCountGrid counts={weak} bad={(n) => n >= 3} />
 			</Section>
 			<Section title='Hits super effectively' sub='Members with a damaging move'>
@@ -144,15 +150,16 @@ const GROUPS: [string, (x: number) => boolean][] = [
 	['Immune', (x) => x === 0],
 ];
 
-function matchups(team: Team, defend: string[]) {
-	return typesForGen(team.gen).map((t) => [t, effectiveness(team, t, defend)] as [string, number]);
+function matchups(team: Team, member: PokemonSet, isDraft: boolean) {
+	return typesForGen(team.gen).map((t) => [t, memberTakes(team, member, t, isDraft)] as [string, number]);
 }
 
 export function MatchupsView({ team, member }: { team: Team; member: PokemonSet }) {
 	const species = getSpecies(team, member.species);
 	const focus = useStore((s) => s.matchupType);
+	const isDraft = useStore((s) => s.draftMode);
 	if (!species) return null;
-	const list = matchups(team, species.types);
+	const list = matchups(team, member, isDraft);
 	return (
 		<div className='flex flex-col gap-5'>
 			<div className='flex flex-col gap-1.5'>
