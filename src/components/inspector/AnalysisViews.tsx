@@ -60,8 +60,8 @@ function FixButton({ team, member, problem }: { team: Team; member: PokemonSet; 
 	);
 }
 
-export function TeamView({ team }: { team: Team }) {
-	const validation = useStore((s) => s.validation[team.id]);
+/** Weak to and Hits super effectively for a battle team. */
+export function TeamCoverage({ team }: { team: Team }) {
 	const types = typesForGen(team.gen);
 	const members = team.members.map((m) => ({ m, s: getSpecies(team, m.species) })).filter((x) => x.s);
 	const weak = types.map((t) => [t, members.filter(({ s }) => effectiveness(team, t, s!.types) > 1).length] as [string, number]);
@@ -79,44 +79,59 @@ export function TeamView({ team }: { team: Team }) {
 	);
 	if (!members.length) return <p className='text-base text-muted'>Add Pokémon to see the team&apos;s weaknesses and coverage.</p>;
 	return (
-		<div className='flex flex-col gap-6'>
+		<>
 			<Section title='Weak to' sub='Members weak, after immunities'>
 				<TypeCountGrid counts={weak} bad={(n) => n >= 3} />
 			</Section>
 			<Section title='Hits super effectively' sub='Members with a damaging move'>
 				<TypeCountGrid counts={hits} bad={(n) => n === 0} />
 			</Section>
-			{team.mode === 'competitive' && (
-				<Section title='Legality' sub={validation ? <span className={validation.count ? 'text-danger' : ''}>{validation.count ? `${validation.count} Issue${validation.count === 1 ? '' : 's'}` : 'No Issues'}</span> : 'Checking'}>
-					<ul className='flex flex-col gap-1.5'>
-						{Object.entries(validation?.byMember ?? {}).flatMap(([uid, problems]) => {
-							const m = team.members.find((x) => x.uid === uid);
-							// One Fix per kind of problem: the second "ability is banned" line would only repeat the first.
-							const offered = new Set<string>();
-							return problems.map((p, i) => {
-								const key = m ? fixKeyFor(p, m) : null;
-								const fixable = !!m && !!key && !offered.has(key);
-								if (fixable) offered.add(key!);
-								return (
-									<li key={uid + i} className='flex items-start gap-2 text-xs'>
-										<Icon name='warning' className='mt-0.5 text-danger' />
-										<span className='min-w-0 flex-1'>
-											<span className='font-medium'>{m?.name || m?.species}</span> <span className='text-muted'>{p.replace(`${m?.name || m?.species}`, '').replace(/^[\s:'s]+/, '')}</span>
-										</span>
-										{fixable && <FixButton team={team} member={m!} problem={p} />}
-									</li>
-								);
-							});
-						})}
-						{validation?.team.map((p, i) => (
-							<li key={i} className='flex items-start gap-2 text-xs'>
+		</>
+	);
+}
+
+/** The open team's legality problems, each with a Fix where one is safe. */
+export function Legality({ team }: { team: Team }) {
+	const validation = useStore((s) => s.validation[team.id]);
+	return (
+		<Section title='Legality' sub={validation ? <span className={validation.count ? 'text-danger' : ''}>{validation.count ? `${validation.count} Issue${validation.count === 1 ? '' : 's'}` : 'No Issues'}</span> : 'Checking'}>
+			<ul className='flex flex-col gap-1.5'>
+				{Object.entries(validation?.byMember ?? {}).flatMap(([uid, problems]) => {
+					const m = team.members.find((x) => x.uid === uid);
+					// One Fix per kind of problem: the second "ability is banned" line would only repeat the first.
+					const offered = new Set<string>();
+					return problems.map((p, i) => {
+						const key = m ? fixKeyFor(p, m) : null;
+						const fixable = !!m && !!key && !offered.has(key);
+						if (fixable) offered.add(key!);
+						return (
+							<li key={uid + i} className='flex items-start gap-2 text-xs'>
 								<Icon name='warning' className='mt-0.5 text-danger' />
-								<span className='text-muted'>{p}</span>
+								<span className='min-w-0 flex-1'>
+									<span className='font-medium'>{m?.name || m?.species}</span> <span className='text-muted'>{p.replace(`${m?.name || m?.species}`, '').replace(/^[\s:'s]+/, '')}</span>
+								</span>
+								{fixable && <FixButton team={team} member={m!} problem={p} />}
 							</li>
-						))}
-					</ul>
-				</Section>
-			)}
+						);
+					});
+				})}
+				{validation?.team.map((p, i) => (
+					<li key={i} className='flex items-start gap-2 text-xs'>
+						<Icon name='warning' className='mt-0.5 text-danger' />
+						<span className='text-muted'>{p}</span>
+					</li>
+				))}
+			</ul>
+		</Section>
+	);
+}
+
+export function TeamView({ team }: { team: Team }) {
+	if (!team.members.some((m) => getSpecies(team, m.species))) return <p className='text-base text-muted'>Add Pokémon to see the team&apos;s weaknesses and coverage.</p>;
+	return (
+		<div className='flex flex-col gap-6'>
+			<TeamCoverage team={team} />
+			{team.mode === 'competitive' && <Legality team={team} />}
 		</div>
 	);
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { Legality, TeamCoverage } from '@/components/inspector/AnalysisViews';
 import { Select, Tab } from '@/components/ui/controls';
 import { ROSTER_SIDE, sidesOf, totalPoints, type Side } from '@/lib/draft/analysis';
 import { formatLabel } from '@/lib/dex';
@@ -14,19 +15,21 @@ import { RosterTable } from './analysis/RosterTable';
 import { StatTable } from './analysis/StatTable';
 
 const VIEWS: [DraftView, string][] = [
-	['card', 'Card'],
+	['pokemon', 'Pokémon'],
 	['roster', 'Roster'],
-	['matchups', 'Matchups'],
+	['types', 'Types'],
 	['stats', 'Stats'],
 	['moves', 'Moves'],
+	['legality', 'Legality'],
 	['compare', 'Compare'],
 ];
 
-export function DraftTabs() {
+/** The team tabs. Pokémon is the card and side panel, and every other tab is a view of the whole team. */
+export function TeamTabs({ className = '' }: { className?: string }) {
 	const view = useStore((s) => s.draftView);
 	const setDraftView = useStore((s) => s.setDraftView);
 	return (
-		<div role='tablist' aria-label='Draft views' className='scrollbar-none flex shrink-0 gap-4 overflow-x-auto pb-4'>
+		<div role='tablist' aria-label='Team views' className={`scrollbar-none flex shrink-0 items-center gap-5 overflow-x-auto [&>button]:text-base ${className}`}>
 			{VIEWS.map(([id, label]) => (
 				<Tab key={id} selected={view === id} onClick={() => setDraftView({ draftView: id })}>
 					{label}
@@ -58,19 +61,19 @@ function SideSummary({ side }: { side: Side }) {
 		side.group === 'Drafts'
 			? [`${spent} of ${pts(settings.points)} spent`, `${side.picks.length} of ${settings.picks} picks`]
 			: [pts(spent), `${side.picks.length} of ${MAX_TEAM_SIZE} members`];
+	const items = [
+		...(side.group === 'Drafts' ? [<span key='left' className={`font-semibold ${left < 0 ? 'text-danger' : 'text-fg'}`}>{pts(left)} left</span>] : []),
+		...[...facts, format].map((fact) => <span key={fact}>{fact}</span>),
+	];
 	return (
-		<p className='flex flex-wrap gap-x-3 text-xs tabular-nums text-muted'>
-			{side.group === 'Drafts' && <span className={`font-semibold ${left < 0 ? 'text-danger' : 'text-fg'}`}>{pts(left)} left</span>}
-			{facts.map((fact) => (
-				<span key={fact}>{fact}</span>
-			))}
-			<span>{format}</span>
+		<p className='flex flex-wrap gap-x-1.5 text-xs tabular-nums text-muted'>
+			{items.flatMap((item, i) => (i ? [<span key={`dash${i}`} aria-hidden>-</span>, item] : [item]))}
 		</p>
 	);
 }
 
-/** The prep views over the card: one side at a time, or two against each other. */
-export function DraftAnalysis({ view }: { view: Exclude<DraftView, 'card'> }) {
+/** The team views in place of the card: one side at a time, two against each other, or the open team's legality. */
+export function DraftAnalysis({ view }: { view: Exclude<DraftView, 'pokemon'> }) {
 	const draft = useDraft();
 	const team = useOpenTeam();
 	const teams = useStore((s) => s.library.teams);
@@ -79,6 +82,12 @@ export function DraftAnalysis({ view }: { view: Exclude<DraftView, 'card'> }) {
 	const setDraftView = useStore((s) => s.setDraftView);
 	const sides = useMemo(() => (draft ? sidesOf(draft, teams) : []), [draft, teams]);
 	if (!draft) return null;
+	if (view === 'legality')
+		return (
+			<section aria-label={`${team.name} legality`} className='flex max-w-[640px] flex-col gap-3 [&>section>div:first-child]:flex-col [&>section>div:first-child]:items-start [&>section>div:first-child]:gap-0.5'>
+				<Legality team={team} />
+			</section>
+		);
 	// a sync can drop the coach on screen, so fall back to the roster
 	const side = sides.find((s) => s.id === sideId) ?? sides.find((s) => s.id === ROSTER_SIDE)!;
 	const rivals = sides.filter((s) => s.id !== side.id);
@@ -108,10 +117,18 @@ export function DraftAnalysis({ view }: { view: Exclude<DraftView, 'card'> }) {
 			) : (
 				{
 					roster: <RosterTable {...props} />,
-					matchups: <MatchupGrid {...props} />,
+					types: <MatchupGrid {...props} />,
 					stats: <StatTable {...props} />,
 					moves: <MoveCoverage {...props} />,
 				}[view]
+			)}
+			{view === 'types' && (
+				<section aria-label={`${team.name} coverage`} className='flex flex-col gap-3 pt-3'>
+					<h3 className='text-md font-semibold'>{team.name}</h3>
+					<div className='grid max-w-[720px] gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]'>
+						<TeamCoverage team={team} />
+					</div>
+				</section>
 			)}
 		</section>
 	);

@@ -17,6 +17,7 @@ import { BottomPanel } from '@/components/browse/BottomPanel';
 import { BoxDrawer } from '@/components/browse/BoxDrawer';
 import { MobileApp } from '@/components/mobile/MobileApp';
 import { DraftBoard } from '@/components/draft/DraftBoard';
+import { TeamTabs } from '@/components/draft/DraftAnalysis';
 import { DraftSyncer } from '@/lib/draft/sync';
 
 // Performance barometers, read with performance.getEntriesByType('mark'):
@@ -44,6 +45,7 @@ function Workbench() {
 	const merged = useIsMerged();
 	const setMerged = useStore((s) => s.setMerged);
 	const draftMode = useStore((s) => s.draftMode);
+	const draftView = useStore((s) => s.draftView);
 	useEffect(() => setMerged(merged), [merged, setMerged]);
 	useEffect(() => {
 		if (!hydrated) return;
@@ -70,19 +72,30 @@ function Workbench() {
 						<div data-team-panel className='flex w-[296px] shrink-0 flex-col border-r border-line'>
 							<TeamLibrary />
 						</div>
-						{merged ? (
+						{draftMode ? (
+							<div className='flex min-w-0 flex-1 flex-col'>
+								{/* tablet lines the tabs up with the side panel's icon row, desktop with the card */}
+								<TeamTabs className={`h-12 border-b border-line ${merged ? 'px-4' : 'px-10'}`} />
+								{draftView !== 'pokemon' ? (
+									<main className='flex min-h-0 min-w-0 flex-1 flex-col'>
+										<Workspace />
+									</main>
+								) : merged ? (
+									<div className='flex min-h-0 min-w-0 flex-1 flex-col'>
+										<Inspector />
+									</div>
+								) : (
+									<div className='flex min-h-0 flex-1'>
+										<CardAndPanel />
+									</div>
+								)}
+							</div>
+						) : merged ? (
 							<div className='flex min-w-0 flex-1 flex-col'>
 								<Inspector />
 							</div>
 						) : (
-							<>
-								<main className='flex min-w-0 flex-1 flex-col'>
-									<Workspace />
-								</main>
-								<div className='flex w-[384px] shrink-0 flex-col border-l border-line'>
-									<Inspector />
-								</div>
-							</>
+							<CardAndPanel />
 						)}
 					</div>
 					{draftMode ? <DraftBoard /> : <BottomPanel />}
@@ -92,5 +105,19 @@ function Workbench() {
 			<Dialogs />
 			<Toasts />
 		</DragLayer>
+	);
+}
+
+/** The card and the side panel, side by side. */
+function CardAndPanel() {
+	return (
+		<>
+			<main className='flex min-w-0 flex-1 flex-col'>
+				<Workspace />
+			</main>
+			<div className='flex w-[384px] shrink-0 flex-col border-l border-line'>
+				<Inspector />
+			</div>
+		</>
 	);
 }

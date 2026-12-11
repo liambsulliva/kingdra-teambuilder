@@ -16,7 +16,7 @@ export const StatTable = ({ team, picks }: { team: Team; picks: SidePick[] }) =>
 	const average = averageStats(unsorted);
 	const tint = (stat: StatKey) => (stat === sort.stat ? 'bg-accent-soft font-semibold' : '');
 	return (
-		<table aria-label='Base stats' className='w-full table-fixed border-collapse text-xs tabular-nums'>
+		<table aria-label='Base stats' className='w-full max-w-[720px] table-fixed border-collapse text-xs tabular-nums'>
 			<thead>
 				<tr>
 					<th scope='col' className='w-[30%] text-left font-medium text-muted'>
@@ -30,10 +30,10 @@ export const StatTable = ({ team, picks }: { team: Team; picks: SidePick[] }) =>
 									type='button'
 									title={`Sort by ${statLabel(stat)}`}
 									onClick={() => setSort({ stat, isAscending: isSorted && !sort.isAscending })}
-									className={`relative inline-flex h-7 w-full items-center justify-center ${isSorted ? 'text-accent' : 'font-medium text-muted hover:text-fg'}`}
+									className={`relative inline-flex h-10 w-full items-center justify-center pb-4 ${isSorted ? 'text-accent' : 'font-medium text-muted hover:text-fg'}`}
 								>
 									{statLabel(stat)}
-									{isSorted && <Icon name={sort.isAscending ? 'chevron-up' : 'chevron-down'} size={10} className='absolute bottom-0' />}
+									{isSorted && <Icon name={sort.isAscending ? 'chevron-up' : 'chevron-down'} size={10} className='absolute bottom-1' />}
 								</button>
 							</th>
 						);

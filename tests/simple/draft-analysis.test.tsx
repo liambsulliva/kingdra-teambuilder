@@ -4,8 +4,8 @@ import { defaultSettings, newRosterEntry, startDraft } from '@/lib/draft/draft';
 import type { League } from '@/lib/draft/types';
 import { emptyLibrary, newSet, newTeam } from '@/lib/model';
 import { useStore } from '@/lib/store';
-import { resetStore, viewport } from '../helpers/env';
-import { allByLabel, button, byLabel, click, flush, hasText, queryByLabel, renderApp, select, waitFor } from '../helpers/render';
+import { mockApi, resetStore, viewport } from '../helpers/env';
+import { allByLabel, button, byLabel, click, flush, hasText, queryButton, queryByLabel, renderApp, select, waitFor } from '../helpers/render';
 
 // the eight picks on the prep sheet this was built from, at its prices
 const SHEET: [string, number][] = [
@@ -101,22 +101,30 @@ describe('sides', () => {
 	});
 });
 
-/** Opens the app in Draft Mode with a full roster and one battle team member. */
+/** Opens the app in Draft Mode with a full roster and one battle team member, and returns that member. */
 const openDraft = async () => {
 	const d = draft();
-	d.teams[0].members.push(newSet('Kingdra'));
+	const kingdra = newSet('Kingdra');
+	d.teams[0].members.push(kingdra);
 	resetStore({ ...emptyLibrary(), draft: d });
 	useStore.getState().setDraftMode(true);
 	// the app loads the guest library on mount, so it has to be the saved one
 	localStorage.setItem('kingdra.library.v2', JSON.stringify({ ...emptyLibrary(), draft: d }));
 	await renderApp();
-	await waitFor(() => byLabel('Draft views'));
+	await waitFor(() => byLabel('Team views'));
+	return kingdra;
 };
-const open = (name: string) => click(button(name, byLabel('Draft views')));
+const open = (name: string) => click(button(name, byLabel('Team views')));
 
-describe.each([false, true])('draft views, phone %s', (isPhone) => {
-	it('opens each view under its tab and comes back to the card', async () => {
-		viewport.mobile = isPhone;
+const LAYOUTS = [
+	['desktop', { mobile: false, merged: false }],
+	['tablet', { mobile: false, merged: true }],
+	['phone', { mobile: true, merged: false }],
+] as const;
+
+describe.each(LAYOUTS)('team views on %s', (layout, size) => {
+	it('opens each view under its tab and comes back to Pokémon', async () => {
+		Object.assign(viewport, size);
 		await openDraft();
 		expect(queryByLabel('Kingdra set')).toBeTruthy();
 
@@ -125,7 +133,7 @@ describe.each([false, true])('draft views, phone %s', (isPhone) => {
 		expect(hasText('10 pts left')).toBe(true);
 		expect(hasText('Defiant')).toBe(true);
 
-		open('Matchups');
+		open('Types');
 		expect(hasText('Meowscarada takes 4× from Bug', byLabel('Type matchups'))).toBe(true);
 
 		open('Stats');
@@ -140,6 +148,72 @@ describe.each([false, true])('draft views, phone %s', (isPhone) => {
 		click(byLabel('Kingdra. Put on the card'));
 		await flush();
 		expect(queryByLabel('Kingdra set')).toBeTruthy();
+		expect(button('Pokémon', byLabel('Team views')).getAttribute('aria-selected')).toBe('true');
+	});
+
+	it('puts the tabs above the card and side panel, and a team view in place of both', async () => {
+		Object.assign(viewport, size);
+		await openDraft();
+		const tabs = byLabel('Team views');
+		if (layout === 'phone') {
+			// on a phone the strip sits at the top of the Party tab, over the card
+			expect(tabs.compareDocumentPosition(byLabel('Kingdra set')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+			expect(tabs.className).toContain('mask-image');
+		} else {
+			expect(tabs.closest('aside')).toBeNull();
+			expect(tabs.compareDocumentPosition(byLabel('Inspector')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		}
+		if (layout === 'tablet') expect(queryByLabel('Party and card')).toBeTruthy();
+		if (layout === 'desktop') expect(queryByLabel('Kingdra set')).toBeTruthy();
+
+		open('Types');
+		expect(queryByLabel('Inspector')).toBeNull();
+		// the party row stays under a team view, so picks can still land on the team
+		expect(queryByLabel('Kingdra. Put on the card')).toBeTruthy();
+	});
+
+	it('keeps the tab when a roster pick joins the team', async () => {
+		Object.assign(viewport, size);
+		await openDraft();
+		open('Stats');
+		useStore.getState().addMember('Muk');
+		await flush();
+		expect(button('Stats', byLabel('Team views')).getAttribute('aria-selected')).toBe('true');
+	});
+});
+
+describe('types tab', () => {
+	it('shows the open team\'s coverage under its name, whichever side the grid shows', async () => {
+		await openDraft();
+		open('Types');
+		const name = useStore.getState().library.teams.find((t) => t.id === useStore.getState().openTeamId)!.name;
+		expect(byLabel<HTMLSelectElement>('Draft to show').value).toBe('roster');
+		const coverage = byLabel(`${name} coverage`);
+		expect(hasText(name, coverage)).toBe(true);
+		expect(hasText('Weak to', coverage)).toBe(true);
+		expect(hasText('Hits super effectively', coverage)).toBe(true);
+	});
+});
+
+describe('legality tab', () => {
+	it('lists the open team\'s issues with their fixes, and the side panel keeps only per-Pokémon editors', async () => {
+		let uid = '';
+		mockApi({ '/api/validate': () => ({ byMember: { [uid]: ['Kingdra has no moves.'] }, team: ['Your team has too few Pokémon.'], count: 2 }) });
+		uid = (await openDraft()).uid;
+		expect(queryByLabel('Team analysis')).toBeNull();
+		expect(queryByLabel('Stats', byLabel('Inspector'))).toBeTruthy();
+
+		open('Legality');
+		const tab = await waitFor(() => byLabel(/legality$/));
+		await waitFor(() => expect(hasText('2 Issues', tab)).toBe(true));
+		expect(hasText('Your team has too few Pokémon.', tab)).toBe(true);
+		expect(queryButton('Fix', tab)).toBeTruthy();
+	});
+
+	it('leaves Team analysis in the side panel outside Draft Mode', async () => {
+		resetStore();
+		await renderApp();
+		expect(queryByLabel('Team analysis')).toBeTruthy();
 	});
 });
 
@@ -170,6 +244,6 @@ describe('comparing drafts', () => {
 	it('shows no draft views outside Draft Mode', async () => {
 		resetStore();
 		await renderApp();
-		expect(allByLabel('Draft views')).toEqual([]);
+		expect(allByLabel('Team views')).toEqual([]);
 	});
 });

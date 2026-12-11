@@ -38,8 +38,8 @@ export type InspectorView =
 	/** Draft Mode: where the roster differs from the league sheet. */
 	| 'draftSync';
 
-/** Draft Mode's tabs over the card. */
-export type DraftView = 'card' | 'roster' | 'matchups' | 'stats' | 'moves' | 'compare';
+/** Draft Mode's team tabs: Pokémon is the card and side panel, the rest are team-wide views. */
+export type DraftView = 'pokemon' | 'roster' | 'types' | 'stats' | 'moves' | 'legality' | 'compare';
 
 /** A legality fix waiting for confirmation in the dialog. */
 export interface PendingFix {
@@ -347,7 +347,7 @@ export const useStore = create<Store>()((set, get) => {
 			stock: { library: s.library, openTeamId: s.openTeamId },
 			draftMode: true,
 			library: { ...s.library, teams: draft.teams },
-			draftView: 'card',
+			draftView: 'pokemon',
 			draftSide: ROSTER_SIDE,
 			draftVersus: null,
 			openTeamId: team.id,
@@ -436,7 +436,7 @@ export const useStore = create<Store>()((set, get) => {
 		stock: null,
 		draftSync: { status: 'idle' },
 		pendingRelease: null,
-		draftView: 'card',
+		draftView: 'pokemon',
 		draftSide: ROSTER_SIDE,
 		draftVersus: null,
 
@@ -515,7 +515,7 @@ export const useStore = create<Store>()((set, get) => {
 					openTeamId: id,
 					selectedUid: pickFor(team, s.lastSelected),
 					inspector: restView(s),
-					draftView: 'card',
+					draftView: 'pokemon',
 					activeMoveSlot: null,
 					carouselTab: tab,
 					carouselRole: 'All roles',
@@ -594,7 +594,7 @@ export const useStore = create<Store>()((set, get) => {
 			set((s) => ({
 				selectedUid: memberUid,
 				activeMoveSlot: null,
-				draftView: 'card',
+				draftView: 'pokemon',
 				inspector: s.merged ? 'card' : memberUid
 					? openTeam().mode === 'casual'
 						? 'pokedex'

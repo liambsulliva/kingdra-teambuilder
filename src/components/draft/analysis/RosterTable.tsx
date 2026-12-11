@@ -6,10 +6,10 @@ import { abilitiesOf, typesOf, type SidePick } from '@/lib/draft/analysis';
 import type { Team } from '@/lib/model';
 import { pts } from '../DraftBoard';
 
-/** Every pick with its types, abilities, and price. Runs to two columns where there is room. */
+/** Every pick with its types, abilities, and price. Runs to two or three columns where there is room. */
 export const RosterTable = ({ team, picks }: { team: Team; picks: SidePick[] }) => {
 	return (
-		<ul className='grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-x-6'>
+		<ul className='grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),340px))] gap-x-6'>
 			{picks.map(({ key, species, points }) => (
 				<li key={key} className='flex h-11 min-w-0 items-center gap-2 border-b border-line'>
 					<PokemonIcon species={species} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { TypeIcon } from '@/components/ui/TypeIcon';
 import { typesForGen } from '@/lib/dex';
 import { useIsMobile } from '@/lib/hooks';
@@ -28,10 +28,30 @@ export interface GridGroup {
 	rows: GridRow[];
 }
 
-/** Rows against the 18 types. A phone gets the types down the side, so the grid fits its width. */
+const CELL = 22;
+// cells stop growing here, so a wide pane keeps them close to square
+const MAX_CELL = 36;
+
+/** The width of an element, or null before the first measurement. */
+const useWidth = () => {
+	const ref = useRef<HTMLDivElement>(null);
+	const [width, setWidth] = useState<number | null>(null);
+	useEffect(() => {
+		const node = ref.current;
+		if (!node) return;
+		const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, []);
+	return [ref, width] as const;
+};
+
+/** Rows against the 18 types. Where a row of 18 cells won't fit, the types run down the side instead. */
 export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; groups: GridGroup[]; label: string; headWidth?: number }) => {
 	const isMobile = useIsMobile();
+	const [ref, width] = useWidth();
 	const types = typesForGen(gen);
+	const isVertical = width === null ? isMobile : width < headWidth + types.length * CELL;
 	const renderCell = (row: GridRow, type: string) => {
 		const { text, tone, title } = row.cell(type);
 		return (
@@ -43,46 +63,44 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; 
 			</td>
 		);
 	};
-	if (isMobile) {
-		const rows = groups.flatMap((group) => group.rows);
-		return (
-			<table aria-label={label} className='w-full table-fixed border-collapse'>
-				<thead>
-					{groups.some((group) => group.label) && (
-						<tr>
-							<td className='w-7' />
-							{groups.map((group) => (
-								<th key={group.key} scope='colgroup' colSpan={group.rows.length} className='truncate px-1 pb-1 text-xs font-semibold'>
-									{group.label}
-								</th>
-							))}
-						</tr>
-					)}
+	const rows = groups.flatMap((group) => group.rows);
+	// one wrapper for both layouts, so the observer keeps measuring after a flip
+	const grid = isVertical ? (
+		<table aria-label={label} className='w-full table-fixed border-collapse' style={{ maxWidth: 28 + rows.length * MAX_CELL }}>
+			<thead>
+				{groups.some((group) => group.label) && (
 					<tr>
 						<td className='w-7' />
-						{rows.map((row) => (
-							<th key={row.key} scope='col' className='p-px text-2xs font-medium text-muted'>
-								<span className='flex justify-center'>{row.head}</span>
+						{groups.map((group) => (
+							<th key={group.key} scope='colgroup' colSpan={group.rows.length} className='truncate px-1 pb-1 text-xs font-semibold'>
+								{group.label}
 							</th>
 						))}
 					</tr>
-				</thead>
-				<tbody>
-					{types.map((type) => (
-						<tr key={type}>
-							<th scope='row'>
-								<TypeIcon type={type} />
-							</th>
-							{rows.map((row) => renderCell(row, type))}
-						</tr>
+				)}
+				<tr>
+					<td className='w-7' />
+					{rows.map((row) => (
+						<th key={row.key} scope='col' className='p-px text-2xs font-medium text-muted'>
+							<span className='flex justify-center'>{row.head}</span>
+						</th>
 					))}
-				</tbody>
-			</table>
-		);
-	}
-	return (
+				</tr>
+			</thead>
+			<tbody>
+				{types.map((type) => (
+					<tr key={type}>
+						<th scope='row'>
+							<TypeIcon type={type} />
+						</th>
+						{rows.map((row) => renderCell(row, type))}
+					</tr>
+				))}
+			</tbody>
+		</table>
+	) : (
 		<div className='overflow-x-auto'>
-			<table aria-label={label} className='w-full table-fixed border-collapse' style={{ minWidth: headWidth + types.length * 22 }}>
+			<table aria-label={label} className='w-full table-fixed border-collapse' style={{ minWidth: headWidth + types.length * CELL, maxWidth: headWidth + types.length * MAX_CELL }}>
 				<thead>
 					<tr>
 						<td style={{ width: headWidth }} className='sticky left-0 bg-bg' />
@@ -119,4 +137,5 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; 
 			</table>
 		</div>
 	);
+	return <div ref={ref}>{grid}</div>;
 };

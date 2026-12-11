@@ -18,7 +18,7 @@ export const StatLadder = ({ team, left, right }: { team: Team; left: Side; righ
 				<Select label='Rank by' value={stat} options={STAT_KEYS.map((key) => ({ value: key, label: statLabel(key) }))} onChange={(value) => setStat(value as StatKey)} />
 				<SideNames left={left} right={right} />
 			</div>
-			<ol aria-label={`Ranked by ${statLabel(stat)}`} className='[column-width:260px] gap-x-8'>
+			<ol aria-label={`Ranked by ${statLabel(stat)}`} className='max-w-[900px] gap-x-8 [column-width:260px]'>
 				{rungs.map((rung) => (
 					<li key={rung.value} className='flex min-h-7 break-inside-avoid items-center gap-2 border-b border-line'>
 						<Rung side={left} picks={rung.left} isEnd />
