@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+	textarea {
+		resize: none;
+	}
+}
+
 /* Tokens from the Figma "Color" collection, as RGB triplets so Tailwind
    opacity modifiers work. */
 :root {

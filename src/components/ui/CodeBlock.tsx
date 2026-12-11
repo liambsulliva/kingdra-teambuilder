@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HighlighterCore } from 'shiki/core';
 import { IconButton } from './IconButton';
 
@@ -16,6 +16,9 @@ const loadHighlighter = () =>
 		})
 	));
 
+/** How long the check shows before the clipboard comes back. */
+const COPIED_MS = 1200;
+
 interface CodeBlockProps {
 	code: string;
 	copyLabel?: string;
@@ -26,6 +29,8 @@ interface CodeBlockProps {
 export function CodeBlock({ code, copyLabel = 'Copy code', onCopyFailed }: CodeBlockProps) {
 	const [html, setHtml] = useState<string | null>(null);
 	const [isCopied, setIsCopied] = useState(false);
+	const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(resetTimer.current), []);
 	useEffect(() => {
 		let isLive = true;
 		loadHighlighter()
@@ -35,7 +40,17 @@ export function CodeBlock({ code, copyLabel = 'Copy code', onCopyFailed }: CodeB
 			isLive = false;
 		};
 	}, [code]);
-	const copy = () => navigator.clipboard.writeText(code).then(() => setIsCopied(true), onCopyFailed);
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(code);
+		} catch {
+			onCopyFailed?.();
+			return;
+		}
+		setIsCopied(true);
+		clearTimeout(resetTimer.current);
+		resetTimer.current = setTimeout(() => setIsCopied(false), COPIED_MS);
+	};
 	return (
 		<div className='relative'>
 			{html ? (

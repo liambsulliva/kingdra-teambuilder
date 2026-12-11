@@ -206,7 +206,7 @@ I used AI coding tools in the build of this project. Every change has been check
 - **[@pkmn](https://github.com/pkmn/ps)** (`@pkmn/dex`, `@pkmn/data`, `@pkmn/sets`, `@pkmn/img`) supplies species, learnsets, items, abilities, natures, tiers and Showdown text parsing.
 - **[Smogon](https://www.smogon.com)** sets and usage stats, through the [pkmn mirror](https://github.com/pkmn/smogon), power the suggestions, roles and "Load Smogon Set".
 - **[PokeAPI](https://pokeapi.co)** supplies the icons, card sprites, Pokédex entries and encounter locations.
-- **[Majesticons](https://github.com/halfmage/majesticons)** draws every interface icon.
+- **[Majesticons](https://github.com/halfmage/majesticons)** draws the interface icons, and **[Lucide](https://lucide.dev)** draws the keyboard keys.
 - **[Stack Sans](https://fonts.google.com/specimen/Stack+Sans+Text)** and **[IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Mono)** set the type.
 - **[Clerk](https://clerk.com)**, **[MongoDB](https://www.mongodb.com)**, **[Motion](https://motion.dev)**, **[dnd-kit](https://dndkit.com)** and **[Zustand](https://zustand.docs.pmnd.rs)** handle sign-in, storage, animation, drag and drop, and state.
 

@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { CodeBlock } from '@/components/ui/CodeBlock';
+import { Keys } from '@/components/ui/Keys';
 import { Button, NumberBox, Select } from '@/components/ui/controls';
 import { Dialog, Field } from '@/components/shell/Dialogs';
 import { costOf, defaultSettings, DRAFT_MODE_FORMATS, teamSpecies } from '@/lib/draft/draft';
@@ -55,38 +56,51 @@ function SourceLine({ league }: { league: League }) {
 	);
 }
 
+function ErrorNote({ message }: { message: string }) {
+	if (!message) return null;
+	return (
+		<p role='alert' className='flex items-start gap-1.5 text-xs text-danger'>
+			<Icon name='warning' className='mt-px shrink-0' />
+			{message}
+		</p>
+	);
+}
+
 /** Drafteon has no public API, so the viewer runs Kingdra's script on drafteon.com with their own session and pastes back what it copies. */
-function DrafteonImport({ busy, disabled, onImport }: { busy: boolean; disabled: boolean; onImport: (text: string) => void }) {
+function DrafteonImport({ busy, disabled, error, onImport }: { busy: boolean; disabled: boolean; error: string; onImport: (text: string) => void }) {
 	const [copyFailed, setCopyFailed] = useState(false);
 	const [output, setOutput] = useState('');
 	return (
-		<ol className='flex list-decimal flex-col gap-3 rounded-md border border-line py-3 pl-8 pr-3 text-xs'>
-			<li className='space-y-2'>
-				<p>Copy this script.</p>
-				<CodeBlock code={DRAFTEON_SCRIPT} copyLabel='Copy script' onCopyFailed={() => setCopyFailed(true)} />
-				{copyFailed && <p className='text-danger'>Kingdra couldn&apos;t copy the script, so select it and copy it by hand.</p>}
-			</li>
-			<li>
-				Sign in to drafteon.com and open your league&apos;s Draft Pool. Open the browser console (Ctrl+Shift+J, or Cmd+Option+J on a Mac), paste the script and press Enter. The script copies the league to your clipboard.
-			</li>
-			<li className='space-y-2'>
-				<p>Come back here and paste what it copied.</p>
-				<textarea
-					value={output}
-					onChange={(e) => setOutput(e.target.value)}
-					rows={3}
-					spellCheck={false}
-					aria-label='Script output'
-					placeholder='{"kingdra":"drafteon", ...}'
-					className='block w-full resize-y rounded-md border border-line bg-bg px-3 py-2 font-mono text-[11px] outline-none placeholder:text-muted focus:border-accent'
-				/>
-				<div>
-					<Button variant='accent' icon='import' disabled={disabled || !output.trim()} onClick={() => onImport(output.trim())}>
-						{busy ? 'Reading' : 'Import league'}
-					</Button>
-				</div>
-			</li>
-		</ol>
+		<>
+			<ol className='flex list-decimal flex-col gap-5 pl-5 text-base'>
+				<li className='space-y-2'>
+					<p>Copy this script.</p>
+					<CodeBlock code={DRAFTEON_SCRIPT} copyLabel='Copy script' onCopyFailed={() => setCopyFailed(true)} />
+					{copyFailed && <p className='text-danger'>Kingdra couldn&apos;t copy the script, so select it and copy it by hand.</p>}
+				</li>
+				<li className='leading-6'>
+					Sign in to drafteon.com and open your league&apos;s Draft Pool. Open the browser console with <Keys keys={['Ctrl', 'Shift', 'J']} />, or <Keys keys={['Cmd', 'Option', 'J']} /> on a Mac. Paste the script and press <Keys keys={['Enter']} />. The script copies the league to your clipboard.
+				</li>
+				<li className='space-y-2'>
+					<p>Come back here and paste what it copied.</p>
+					<textarea
+						value={output}
+						onChange={(e) => setOutput(e.target.value)}
+						rows={3}
+						spellCheck={false}
+						aria-label='Script output'
+						placeholder='{"kingdra":"drafteon", ...}'
+						className='block w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-[11px] outline-none placeholder:text-muted focus:border-accent'
+					/>
+				</li>
+			</ol>
+			<ErrorNote message={error} />
+			<div className='flex justify-end pt-1'>
+				<Button variant='accent' icon='import' disabled={disabled || !output.trim()} onClick={() => onImport(output.trim())}>
+					{busy ? 'Reading' : 'Import league'}
+				</Button>
+			</div>
+		</>
 	);
 }
 
@@ -111,11 +125,16 @@ function SetupForm() {
 			const next = await run();
 			setLeague(next);
 			setSettings(defaultSettings(next, current?.settings));
+			setDrafteonOpen(false);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : "Kingdra couldn't read this sheet.");
 		} finally {
 			setBusy(null);
 		}
+	};
+	const showDrafteon = (isOpen: boolean) => {
+		setError('');
+		setDrafteonOpen(isOpen);
 	};
 	const patch = (p: Partial<DraftSettings>) => setSettings((s) => (s ? { ...s, ...p } : s));
 	const coaches = league?.coaches ?? [];
@@ -167,24 +186,19 @@ function SetupForm() {
 					<Button icon='upload' disabled={!!busy} onClick={() => file.current?.click()}>
 						{busy === 'file' ? 'Reading' : 'Upload an .xlsx file'}
 					</Button>
-					<Button icon='import' disabled={!!busy} aria-expanded={drafteonOpen} onClick={() => setDrafteonOpen((o) => !o)}>
+					<Button icon='import' disabled={!!busy} aria-haspopup='dialog' onClick={() => showDrafteon(true)}>
 						Import from Drafteon
 					</Button>
 				</div>
-				{drafteonOpen && (
-					<DrafteonImport busy={busy === 'drafteon'} disabled={!!busy} onImport={(text) => load('drafteon', () => uploadLeague(new File([text], 'drafteon.json', { type: 'application/json' })))} />
-				)}
+				<Dialog open={drafteonOpen} onClose={() => setDialog(null)} onBack={() => showDrafteon(false)} title='Import from Drafteon' width={600}>
+					<DrafteonImport busy={busy === 'drafteon'} disabled={!!busy} error={error} onImport={(text) => load('drafteon', () => uploadLeague(new File([text], 'drafteon.json', { type: 'application/json' })))} />
+				</Dialog>
 				<p className='flex items-start gap-1.5 text-xs text-muted'>
 					<Icon name='warning' className='mt-px shrink-0' />
 					An upload or Drafteon import is a snapshot, so Kingdra won&apos;t see later picks or rule changes until you import again. Use a Google Sheets link to stay current.
 				</p>
 			</div>
-			{error && (
-				<p role='alert' className='flex items-start gap-1.5 text-xs text-danger'>
-					<Icon name='warning' className='mt-px shrink-0' />
-					{error}
-				</p>
-			)}
+			<ErrorNote message={error} />
 			{league && settings && (
 				<>
 					<div className='h-px bg-line' />
