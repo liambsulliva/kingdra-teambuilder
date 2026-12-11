@@ -7,6 +7,7 @@ import { MAX_TEAM_SIZE, type Team } from '@/lib/model';
 import { useOpenTeam, useSelectedMember, useStore } from '@/lib/store';
 import { ExpandedCard } from './ExpandedCard';
 import { PartyRow } from './PartyRow';
+import { DraftAnalysis, DraftTabs } from '@/components/draft/DraftAnalysis';
 import { useIsMobile } from '@/lib/hooks';
 
 /** `empty` adds to the empty state (mobile: starter suggestions). */
@@ -14,17 +15,22 @@ export function Workspace({ empty }: { empty?: React.ReactNode } = {}) {
 	const team = useOpenTeam();
 	const member = useSelectedMember();
 	const boxOpen = useStore((s) => s.boxOpen);
+	const draftMode = useStore((s) => s.draftMode);
+	const draftView = useStore((s) => s.draftView);
 	// A Pokémon dropped anywhere on the card goes onto the card: see DragLayer.
 	const { setNodeRef, isOver, active } = useDroppable({ id: 'card', data: { kind: 'card' } });
 	const pokemonOver = isOver && !!active && active.data.current?.kind !== 'move' && accepts(active.data.current as DragData, { kind: 'card' });
 
 	return (
 		<div className='flex min-h-0 min-w-0 flex-1 flex-col px-4 pb-4 pt-5 md:px-10 md:pb-6 md:pt-6'>
+			{draftMode && <DraftTabs />}
 			<div
 				ref={setNodeRef}
 				className={`relative -m-2 min-h-0 flex-1 overflow-y-auto rounded-lg p-2 transition-colors ${pokemonOver ? 'bg-accent-soft' : ''}`}
 			>
-				{member ? (
+				{draftMode && draftView !== 'card' ? (
+					<DraftAnalysis view={draftView} />
+				) : member ? (
 					<ExpandedCard key={member.uid} team={team} member={member} />
 				) : (
 					<EmptyState team={team}>{!team.members.length && empty}</EmptyState>
