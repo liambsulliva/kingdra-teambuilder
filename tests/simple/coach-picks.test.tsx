@@ -72,7 +72,7 @@ it('leaves the roster alone when the same league is read again, and suggests the
 		'Drafteon no longer has Pelipper on your team. Release it from your roster?',
 		'Drafteon has Garchomp on your team. Add it to your roster?',
 	]);
-	expect(useStore.getState().inspector).toBe('draftSync');
+	expect(useStore.getState().draftView).toBe('sync');
 });
 
 it('fills the roster for a different league', () => {
