@@ -55,6 +55,13 @@ export function DragLayer({ children }: { children: React.ReactNode }) {
 		};
 
 		if (drag.kind === 'candidate') {
+			// A roster pick released on nothing leaves the roster, with the confirm when a team uses it.
+			if (!over && drag.entry) {
+				const before = s.library.draft?.roster.length;
+				s.releasePick(drag.entry);
+				if (point && useStore.getState().library.draft?.roster.length !== before) poof(point.x, point.y);
+				return;
+			}
 			if (onCard) {
 				// addMember refuses a seventh member itself (toast + party shake).
 				if (s.addMember(drag.species!)) putOnCard(useStore.getState().library.teams.find((t) => t.id === open.id)!.members.at(-1)!.uid);
