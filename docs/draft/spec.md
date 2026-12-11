@@ -63,8 +63,22 @@ Reference for the affordances: the 2024 draft planner at commit `97b9fd3` (point
 | Teams list | The draft's battle teams; the panel head shows the balance. No mode toggle or format select in the team controls (the league sets the format). |
 | Suggestions panel | **Draft board.** Tier tabs are point values ("17 pts", "1 pt"). Banned Pokémon are not on the board at all. Cards show price and Drafted / Taken by <coach> / Can't afford states; unavailable cards are disabled with the reason. Search, role and support filters work over the board. Click drafts a Pokémon; drag onto the party is refused for undrafted Pokémon ("Draft it first"). |
 | Box drawer and Box tab | **Roster row.** No drawer: the roster is one horizontally scrolling row of picks on the main screen, between the board's tabs and its cards, with the balance beside it. Each pick shows its price and release. The whole chip is the click and drag target; a pick already on the open team is tinted and keeps that tint on hover. Hovering release darkens its icon only, with no gray fill on it or the chip. Click or drag a pick onto the party to add it to the open team. |
-| Inspector | Adds the **Draft sync** view. Item and evolution editors respect the roster and Mega rules. |
+| Inspector | Adds the **Draft sync** view. Item and evolution editors respect the roster and Mega rules. Team analysis moves to the team tabs, so the inspector keeps only per-Pokémon editors. |
 | Phone Browse: Suggestions / Box | One view: party row, board filters, the roster row, then the board's cards. |
+
+### Team tabs
+
+The prep views from a league's planning sheet, on one strip of tabs: **Pokémon**, **Roster**, **Types**, **Stats**, **Moves**, **Legality** and **Compare**. They exist only in Draft Mode.
+
+- **Where.** Desktop: across the top of the card and the inspector. Pokémon shows both as before. Every other tab replaces them with one wide pane, with the party row kept at its bottom. Tablet: the top of the merged panel. Phone: the top of the Party tab, fading at its right edge where it scrolls.
+- **Which team.** A select over every tab but Pokémon picks what it shows: your roster, a coach's picks (your own column on the sheet comes last) or a battle team. A battle team member holding its Mega Stone counts as the Mega. Picking a party member or opening a team goes back to Pokémon.
+- **Roster.** Each pick with its types, abilities and price, and above them the points left, points spent, picks and format.
+- **Types.** Each pick against the 18 attacking types (0, ¼, ½, 2, 4), then a net row (resistances and immunities minus weaknesses) and a count of each type on the team. A pane too narrow for 18 columns lists the types down the side instead. Under it, the open battle team's weaknesses and coverage, from the inspector's Team analysis, show whichever team is picked.
+- **Abilities in matchups.** A battle team member's set ability counts. A roster or coach pick has no set, so an ability counts only when every ability its species can have gives the same immunity or resistance. The rule covers Levitate, Earth Eater, Flash Fire, Well-Baked Body, Water Absorb, Storm Drain, Dry Skin, Volt Absorb, Lightning Rod, Motor Drive, Sap Sipper, Thick Fat, Heatproof, Water Bubble, Purifying Salt, Fluffy and Wonder Guard, and applies to every matchup view in Draft Mode.
+- **Stats.** Base stats with BST, fastest first. A column header sorts by its stat, and a second click turns the order around. The last row is the average.
+- **Moves.** Who can learn each support move, grouped as on the card: Hazards, Momentum, Disruption, Status and Terrain. Champions formats read the Champions learnsets, as the card does.
+- **Legality.** The validator's problems and their Fix buttons, from the inspector's Team analysis.
+- **Compare.** Two of the same choices side by side, never one against itself. Averages pairs each base stat, BST, points and picks, with the higher stat in blue. Rankings lists both sides in one order by a chosen stat, speed first. Types gives each side's weaknesses, resistances, net and type count. Moves puts each support move between the two sides' learners.
 
 ## 6. Rules enforcement
 
