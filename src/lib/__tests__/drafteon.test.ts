@@ -1,3 +1,5 @@
+// @vitest-environment node
+// The upload route reads node:zlib, which a production build (Vercel sets NODE_ENV=production) stubs out under jsdom.
 import { describe, expect, it, vi } from 'vitest';
 import { POST } from '@/app/api/draft/sheet/route';
 import { defaultSettings } from '@/lib/draft/draft';
@@ -123,10 +125,10 @@ describe('Drafteon import', () => {
 	});
 
 	it('takes a pasted export through the upload route as a .json file', async () => {
-		// Node's multipart parser fails under jsdom, so the request hands the route its file directly.
 		const upload = (text: string) => {
-			const file = { name: 'drafteon.json', size: text.length, text: async () => text, arrayBuffer: async () => new TextEncoder().encode(text).buffer };
-			return POST({ formData: async () => ({ get: () => file }) } as unknown as Request);
+			const body = new FormData();
+			body.append('file', new File([text], 'drafteon.json', { type: 'application/json' }));
+			return POST(new Request('http://localhost/api/draft/sheet', { method: 'POST', body }));
 		};
 		const ok = await upload((await runScript()).copied);
 		expect(ok.status).toBe(200);
