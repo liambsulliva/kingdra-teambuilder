@@ -222,7 +222,11 @@ function bannable(raw: string) {
 	return null;
 }
 
-function readRules(sheet: Sheet | undefined) {
+/** A short line with no sentence in it is a section heading ("Battle Clauses"). */
+const sheetHeading = (line: string) => (line.split(/\s+/).length <= 4 && !/[.:\d]/.test(line) && !/format|banned|\b(is|are)\b/i.test(line) ? line.toLowerCase() : null);
+
+/** Reads rules text. `heading` names the section a line opens, or null for a rule line. */
+export function readRules(sheet: Sheet | undefined, heading: (line: string) => string | null = sheetHeading) {
 	const rules: League['rules'] = { format: null, level: null, custom: [], enforced: [], notEnforced: [] };
 	const budget = { points: [] as Found[], picks: [] as Found[] };
 	if (!sheet) return { rules, budget };
@@ -237,9 +241,9 @@ function readRules(sheet: Sheet | undefined) {
 			budget.points.push({ value: Number(draft[1]), where: where(sheet, r, c) });
 			budget.picks.push({ value: Number(draft[3] ?? draft[2]), where: where(sheet, r, c) });
 		}
-		// A short line with no sentence in it is a section heading ("Battle Clauses").
-		if (line.split(/\s+/).length <= 4 && !/[.:\d]/.test(line) && !/format|banned|\b(is|are)\b/i.test(line)) {
-			section = line.toLowerCase();
+		const opens = heading(line);
+		if (opens !== null) {
+			section = opens;
 			continue;
 		}
 		if (!/battle|clause/.test(section)) continue;
@@ -300,6 +304,12 @@ export function parseLeague(buf: Buffer, source: LeagueSource, title = ''): Leag
 		rules: { ...rules, custom: [...new Set(rules.custom)] },
 		unmatched: [...blocks.unmatched],
 	};
+}
+
+/** Free rules text, one line per row, read the way the Rules tab is. */
+export function rulesSheet(name: string, text: string): Sheet {
+	const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+	return { name, rows: new Map(lines.map((line, i) => [i + 1, new Map([[1, line]])])), maxRow: lines.length, maxCol: 1 };
 }
 
 /** The sheet id in a Google Sheets link, or null when it isn't one. */

@@ -2,7 +2,7 @@ import { ICONS, type IconName } from './icon-data';
 
 export type { IconName };
 
-/** Majesticons glyph drawn in currentColor; 16×16 by default. */
+/** Interface glyph drawn in currentColor; 16×16 by default. */
 export function Icon({ name, size = 16, className = '' }: { name: IconName; size?: number; className?: string }) {
 	return (
 		<svg

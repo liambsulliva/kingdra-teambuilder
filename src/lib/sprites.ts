@@ -51,13 +51,32 @@ const slug = (name: string) =>
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/(^-|-$)/g, '');
 
-/** PokeAPI numeric id; alternate formes live above 10000. */
+/** Endings PokeAPI adds to a forme that Showdown leaves off, such as tauros-paldea-aqua-breed. */
+const POKEAPI_ENDINGS = ['', '-breed', '-mask', '-plumage', '-cap', '-standard'];
+
+/** Formes PokeAPI names differently in some other way. */
+const POKEAPI_FORMES: Record<string, string> = {
+	'greninja-bond': 'greninja-battle-bond',
+	'marowak-alola-totem': 'marowak-totem',
+	'meowstic-f-mega': 'meowstic-female-mega',
+	'meowstic-m-mega': 'meowstic-male-mega',
+	'mimikyu-busted-totem': 'mimikyu-totem-busted',
+	'mimikyu-totem': 'mimikyu-totem-disguised',
+	'necrozma-dawn-wings': 'necrozma-dawn',
+	'necrozma-dusk-mane': 'necrozma-dusk',
+	'raticate-alola-totem': 'raticate-totem-alola',
+	'rockruff-dusk': 'rockruff-own-tempo',
+	'toxtricity-gmax': 'toxtricity-amped-gmax',
+	'urshifu-gmax': 'urshifu-single-strike-gmax',
+};
+
+/** PokeAPI numeric id; alternate formes live above 10000. A forme it has no id for uses the base form's art. */
 export function pokeapiId(species: SpeciesRef): number {
-	if (species.forme) {
-		const id = formIds[slug(species.name)];
-		if (id) return id;
-	}
-	return species.num;
+	if (!species.forme) return species.num;
+	const name = slug(species.name);
+	const forme = POKEAPI_FORMES[name] ?? name.replace(/-f$/, '-female').replace(/^(ogerpon-.+)-tera$/, '$1');
+	const ending = POKEAPI_ENDINGS.find((end) => formIds[forme + end]);
+	return ending === undefined ? species.num : formIds[forme + ending];
 }
 
 /**

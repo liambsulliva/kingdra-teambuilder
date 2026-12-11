@@ -6,6 +6,8 @@ import { Icon, type IconName } from './Icon';
 
 interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 	icon: IconName;
+	/** A second glyph that crossfades with `icon` while `on`, such as a check after a copy. */
+	swap?: { icon: IconName; on: boolean };
 	label: string;
 	selected?: boolean;
 	tone?: 'default' | 'accent' | 'danger';
@@ -15,6 +17,10 @@ interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 	/** `sm`: a 24 px hit (the touch-target minimum) for rows that must keep a 16 px line, such as a team card's controls. */
 	size?: 'md' | 'sm';
 }
+
+/** Opacity and transform only, so the compositor runs the crossfade without layout or paint. */
+const SWAP = 'col-start-1 row-start-1 transition-[opacity,transform] duration-150 ease-out';
+const SWAPPED_OUT = 'scale-75 opacity-0';
 
 /** Where a tooltip sits, fixed to the viewport, for a button at `r`. 4 px from the button, as before. */
 function tipPlace(r: DOMRect, side: 'below' | 'above', align: 'center' | 'end'): CSSProperties {
@@ -30,7 +36,7 @@ function tipPlace(r: DOMRect, side: 'below' | 'above', align: 'center' | 'end'):
  * container (a roster row, a team list) can't hide it.
  */
 export const IconButton = forwardRef<HTMLButtonElement, Props>(function IconButton(
-	{ icon, label, selected, tone = 'default', tooltip = 'below', tooltipAlign = 'center', size = 'md', className = '', ...rest },
+	{ icon, swap, label, selected, tone = 'default', tooltip = 'below', tooltipAlign = 'center', size = 'md', className = '', ...rest },
 	ref
 ) {
 	const [anchor, setAnchor] = useState<DOMRect | null>(null);
@@ -60,7 +66,14 @@ export const IconButton = forwardRef<HTMLButtonElement, Props>(function IconButt
 				} ${className}`}
 				{...rest}
 			>
-				<Icon name={icon} />
+				{swap ? (
+					<span className='grid'>
+						<Icon name={icon} className={`${SWAP} ${swap.on ? SWAPPED_OUT : ''}`} />
+						<Icon name={swap.icon} className={`${SWAP} ${swap.on ? '' : SWAPPED_OUT}`} />
+					</span>
+				) : (
+					<Icon name={icon} />
+				)}
 			</button>
 			{tooltip !== 'none' &&
 				anchor &&

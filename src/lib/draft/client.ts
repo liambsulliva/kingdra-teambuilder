@@ -15,7 +15,7 @@ async function read(res: Promise<Response>): Promise<League> {
 /** The league in a shared Google Sheet, read through Kingdra's server (Google allows no browser reads). */
 export const fetchLeague = (sheet: string) => read(fetch(`/api/draft/sheet?sheet=${encodeURIComponent(sheet)}`, { cache: 'no-store' }));
 
-/** The league in an uploaded .xlsx file. It is read once and never changes. */
+/** The league in an uploaded .xlsx file or Drafteon export. It is read once and never changes. */
 export function uploadLeague(file: File) {
 	const form = new FormData();
 	form.append('file', file);

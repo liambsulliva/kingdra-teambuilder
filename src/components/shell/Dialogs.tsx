@@ -13,6 +13,7 @@ import { DraftSetupDialog, ReleasePickDialog } from '@/components/draft/DraftDia
 export function Dialog({
 	open,
 	onClose,
+	onBack,
 	title,
 	children,
 	footer,
@@ -20,6 +21,8 @@ export function Dialog({
 }: {
 	open: boolean;
 	onClose: () => void;
+	/** For a dialog opened from inside another: shows a back button, and Escape goes back instead of closing both. */
+	onBack?: () => void;
 	title: string;
 	children: React.ReactNode;
 	footer?: React.ReactNode;
@@ -41,14 +44,15 @@ export function Dialog({
 	return (
 		<dialog
 			ref={ref}
-			onClose={() => wantOpen.current && onClose()}
+			onClose={(e) => e.target === ref.current && wantOpen.current && (onBack ?? onClose)()}
 			onClick={(e) => e.target === ref.current && onClose()}
-			className='m-auto max-h-[90vh] w-[calc(100vw-32px)] rounded-xl border border-line bg-bg p-0 text-fg shadow-[0_16px_48px_rgba(0,0,0,0.12)] backdrop:bg-fg/25 open:animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)]'
+			className='visible m-auto max-h-[90vh] w-[calc(100vw-32px)] rounded-xl border border-line bg-bg p-0 text-fg shadow-[0_16px_48px_rgba(0,0,0,0.12)] backdrop:bg-fg/25 open:animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)] has-[dialog[open]]:invisible'
 			style={{ maxWidth: width }}
 		>
 			{open && (
 				<div className='flex flex-col gap-5 p-6 sm:px-7'>
 					<div className='flex items-center'>
+						{onBack && <IconButton icon='arrow-left' label='Back' onClick={onBack} tooltip='none' className='-ml-2 mr-1' />}
 						<h2 className='font-head text-[20px] font-semibold leading-6 tracking-[-0.01em]'>{title}</h2>
 						<span className='flex-1' />
 						<IconButton icon='close' label='Close' onClick={onClose} tooltip='none' />
@@ -245,7 +249,7 @@ function ImportDialog({ kind }: { kind: 'team' | 'set' }) {
 				spellCheck={false}
 				rows={12}
 				placeholder={'Kingdra @ Choice Specs\nAbility: Swift Swim\nTera Type: Water\nEVs: 252 SpA / 4 SpD / 252 Spe\nModest Nature\n- Draco Meteor\n- Surf\n- Hurricane\n- Flip Turn'}
-				className='w-full resize-y rounded-md border border-line bg-bg p-3 text-base leading-6 outline-none placeholder:text-muted focus:border-accent'
+				className='w-full rounded-md border border-line bg-bg p-3 text-base leading-6 outline-none placeholder:text-muted focus:border-accent'
 			/>
 			{error && (
 				<p className='flex items-center gap-1.5 text-xs text-danger'>

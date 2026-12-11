@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+	textarea {
+		resize: none;
+	}
+}
+
 /* Tokens from the Figma "Color" collection, as RGB triplets so Tailwind
    opacity modifiers work. */
 :root {
@@ -224,4 +230,34 @@ button:not(:disabled),
 		animation-iteration-count: 1 !important;
 		transition-duration: 1ms !important;
 	}
+}
+
+/* Code blocks, like liambsullivan.com's: Shiki's github-light and github-dark-default colors on Kingdra's surface. */
+.code-block pre {
+	max-height: 12rem;
+	margin: 0;
+	padding: 16px 52px 16px 16px;
+	overflow: auto;
+	border: 1px solid rgb(var(--line));
+	border-radius: 8px;
+	background-color: rgb(var(--hover)) !important;
+	color: var(--shiki-light);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 13px;
+	line-height: 1.6;
+	tab-size: 2;
+	white-space: pre;
+}
+.code-block span {
+	color: var(--shiki-light);
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .code-block pre,
+	:root:not([data-theme='light']) .code-block span {
+		color: var(--shiki-dark);
+	}
+}
+:root[data-theme='dark'] .code-block pre,
+:root[data-theme='dark'] .code-block span {
+	color: var(--shiki-dark);
 }
