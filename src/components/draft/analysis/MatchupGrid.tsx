@@ -10,7 +10,7 @@ const toneOf = (x: number): Tone => (x === 0 ? 'immune' : x >= 4 ? 'worst' : x >
 const LABELS: Record<number, string> = { 0: '0', 0.25: '¼', 0.5: '½', 1: '' };
 
 /** What each pick takes from every attacking type, then the side's totals. */
-export const MatchupGrid = ({ team, picks }: { team: Team; picks: SidePick[] }) => {
+export const MatchupGrid = ({ team, picks, isStretched }: { team: Team; picks: SidePick[]; isStretched?: boolean }) => {
 	const rows = picks.map((pick) => {
 		const { key, species } = pick;
 		return {
@@ -31,6 +31,7 @@ export const MatchupGrid = ({ team, picks }: { team: Team; picks: SidePick[] }) 
 		<TypeGrid
 			gen={team.gen}
 			label='Type matchups'
+			isStretched={isStretched}
 			groups={[
 				{ key: 'picks', rows },
 				{ key: 'totals', rows: summaryRows('totals', typeSummary(team, picks), ['net', 'count']) },

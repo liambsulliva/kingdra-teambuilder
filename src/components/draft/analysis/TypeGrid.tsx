@@ -47,8 +47,8 @@ const useWidth = () => {
 	return [ref, width] as const;
 };
 
-/** Rows against the 18 types. Where a row of 18 cells won't fit, the types run down the side instead. */
-export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; groups: GridGroup[]; label: string; headWidth?: number }) => {
+/** Rows against the 18 types. Where a row of 18 cells won't fit, the types run down the side instead. `isStretched` lets the rows grow to fill the parent's height. */
+export const TypeGrid = ({ gen, groups, label, headWidth = 36, isStretched = false }: { gen: number; groups: GridGroup[]; label: string; headWidth?: number; isStretched?: boolean }) => {
 	const isMobile = useIsMobile();
 	const [ref, width] = useWidth();
 	const types = typesForGen(gen);
@@ -57,7 +57,7 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; 
 		const { text, tone, title } = row.cell(type);
 		return (
 			<td key={`${row.key}:${type}`} title={title} className='p-px'>
-				<span aria-hidden className={`flex h-[22px] items-center justify-center rounded-sm text-xs font-semibold tabular-nums ${TONES[tone]}`}>
+				<span aria-hidden className={`flex ${isStretched ? 'h-full min-h-[22px]' : 'h-[22px]'} items-center justify-center rounded-sm text-xs font-semibold tabular-nums ${TONES[tone]}`}>
 					{text}
 				</span>
 				<span className='sr-only'>{title}</span>
@@ -100,8 +100,8 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; 
 			</tbody>
 		</table>
 	) : (
-		<div className='overflow-x-auto'>
-			<table aria-label={label} className='w-full table-fixed border-collapse' style={{ minWidth: headWidth + types.length * CELL, maxWidth: headWidth + types.length * MAX_CELL }}>
+		<div className='h-full overflow-x-auto'>
+			<table aria-label={label} className='h-full w-full table-fixed border-collapse' style={{ minWidth: headWidth + types.length * CELL, maxWidth: headWidth + types.length * MAX_CELL }}>
 				<thead>
 					<tr>
 						<td style={{ width: headWidth }} className='sticky left-0 bg-bg' />
@@ -138,5 +138,9 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; 
 			</table>
 		</div>
 	);
-	return <div ref={ref}>{grid}</div>;
+	return (
+		<div ref={ref} className={isStretched ? 'h-full' : undefined}>
+			{grid}
+		</div>
+	);
 };

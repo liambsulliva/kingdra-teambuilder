@@ -106,6 +106,14 @@ export function DraftAnalysis({ view }: { view: Exclude<DraftView, 'pokemon'> })
 	const versus = rivals.find((s) => s.id === versusId) ?? rivals[0];
 	const isComparing = view === 'compare';
 	const props = { team, picks: side.picks };
+	const coverage = (
+		<section aria-label={`${team.name} coverage`} className='flex min-w-0 max-w-[720px] flex-[1_1_300px] flex-col gap-3'>
+			<h3 className='text-md font-semibold'>{team.name}</h3>
+			<div className='grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]'>
+				<TeamCoverage team={team} />
+			</div>
+		</section>
+	);
 	return (
 		<section aria-label={`${side.name} ${view}`} className='flex flex-col gap-3'>
 			<div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
@@ -124,23 +132,26 @@ export function DraftAnalysis({ view }: { view: Exclude<DraftView, 'pokemon'> })
 				) : (
 					<p className='text-base text-muted'>No other coach has picks yet, so there&apos;s nothing to compare.</p>
 				)
+			) : view === 'types' ? (
+				// the team's coverage sits beside the grid when both fit, stacking its two charts, and the grid grows to its height
+				<div className='flex flex-wrap gap-x-12 gap-y-6'>
+					{side.picks.length ? (
+						<div className='min-w-0 max-w-[684px] flex-[1_1_576px]'>
+							<MatchupGrid {...props} isStretched />
+						</div>
+					) : (
+						<p className='flex-[1_1_100%] text-base text-muted'>{side.name} has no picks yet.</p>
+					)}
+					{coverage}
+				</div>
 			) : !side.picks.length ? (
 				<p className='text-base text-muted'>{side.name} has no picks yet.</p>
 			) : (
 				{
 					roster: <RosterTable {...props} />,
-					types: <MatchupGrid {...props} />,
 					stats: <StatTable {...props} />,
 					moves: <MoveCoverage {...props} />,
 				}[view]
-			)}
-			{view === 'types' && (
-				<section aria-label={`${team.name} coverage`} className='flex flex-col gap-3 pt-3'>
-					<h3 className='text-md font-semibold'>{team.name}</h3>
-					<div className='grid max-w-[720px] gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]'>
-						<TeamCoverage team={team} />
-					</div>
-				</section>
 			)}
 		</section>
 	);
