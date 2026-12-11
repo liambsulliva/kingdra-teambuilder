@@ -15,7 +15,6 @@ import { CandidateCard, emptyMessage, ROLE_OPTIONS, SEARCH_PLACEHOLDER, SUPPORT_
 import { BoxCell } from '@/components/browse/BoxDrawer';
 import { PartyRow } from '@/components/workspace/PartyRow';
 import { MobileBoard } from '@/components/draft/DraftBoard';
-import { DraftSyncView } from '@/components/draft/DraftSyncView';
 import { formatLabel, getSpecies } from '@/lib/dex';
 import { useOpenTeam, useSelectedMember, useStore } from '@/lib/store';
 
@@ -220,9 +219,6 @@ export function MobileApp() {
 	const inspector = useStore((s) => s.inspector);
 	const slot = useStore((s) => s.activeMoveSlot);
 	const [sheet, setSheet] = useState(false);
-	// Draft sync opens only from its own button, never by itself.
-	const [syncSheet, setSyncSheet] = useState(false);
-	const draftMode = useStore((s) => s.draftMode);
 	const chosen = useStore((s) => s.chosen);
 	const setInspector = useStore((s) => s.setInspector);
 	const firstTeam = useRef(openTeamId);
@@ -256,6 +252,11 @@ export function MobileApp() {
 		firstMember.current = memberUid;
 	}, [inspector, slot, memberUid]);
 
+	// the board's sheet-changes button goes to the Sync tab, which sits on Party
+	const openSync = () => {
+		useStore.getState().setDraftView({ draftView: 'sync' });
+		setTab('party');
+	};
 	const tabs: [TabId, IconName, string][] = [['teams', 'teams', 'Teams'], ['party', 'party', 'Party'], ['browse', 'browse', 'Browse']];
 	return (
 		<div className='flex h-dvh flex-col overflow-hidden'>
@@ -281,7 +282,7 @@ export function MobileApp() {
 			<div className='flex min-h-0 flex-1 flex-col'>
 				{tab === 'teams' && <div className='min-h-0 flex-1 overflow-y-auto'><TeamLibrary /></div>}
 				{tab === 'party' && <Workspace empty={<StarterSuggestions onSeeAll={() => setTab('browse')} />} />}
-				{tab === 'browse' && <Browse onParty={() => setTab('party')} onChanges={() => setSyncSheet(true)} />}
+				{tab === 'browse' && <Browse onParty={() => setTab('party')} onChanges={openSync} />}
 			</div>
 			<nav className='flex h-[72px] shrink-0 border-t border-line'>
 				{tabs.map(([id, icon, label]) => (
@@ -293,11 +294,6 @@ export function MobileApp() {
 			</nav>
 			<Sheet fixed open={sheet && !!member} onClose={closeEditor} onExited={resetEditor} label='Editor'>
 				<Inspector />
-			</Sheet>
-			<Sheet open={syncSheet && draftMode} onClose={() => setSyncSheet(false)} label='Draft sync'>
-				<div className='px-4 pb-8'>
-					<DraftSyncView />
-				</div>
 			</Sheet>
 			<MemberActions />
 		</div>

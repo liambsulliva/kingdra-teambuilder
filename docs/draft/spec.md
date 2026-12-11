@@ -32,7 +32,7 @@ Reference for the affordances: the 2024 draft planner at commit `97b9fd3` (point
 - **Header toggle** "Draft mode (experimental)", just left of Enable fancy animations, on desktop, tablet and phone. Pressed while on, saved per viewer.
 - **A separate app mode.** Turning it on swaps the whole workspace to the one draft: its roster and its battle teams. The normal teams library and Box are untouched and come back exactly as they were when it is turned off.
 - The first time (no sheet yet) the toggle opens the **Draft setup dialog**: link (or upload, with the static warning), then the parsed league: budget, pick range, coach ("which coach are you?", with each coach's pick count), unmatched names, and the rules that will and won't be enforced. Confirm enters Draft Mode. A league's first import puts the chosen coach's picks on the roster, even past the points budget; Cancel leaves the toggle off.
-- Later, the toggle resumes the saved draft at once. **Replace sheet** (Draft board toolbar) reopens the dialog. Reading the same league again never changes the roster: its changes wait in Draft sync, which opens when there are any. On confirm the roster is re-priced from the new sheet, and picks it no longer lists, that are now banned or over budget are flagged, not deleted.
+- Later, the toggle resumes the saved draft at once. **Replace sheet** (Draft board toolbar) reopens the dialog. Reading the same league again never changes the roster: its changes wait in the Sync tab, which opens when there are any. On confirm the roster is re-priced from the new sheet, and picks it no longer lists, that are now banned or over budget are flagged, not deleted.
 - **One draft per user**, saved with the library: guests in this browser, accounts in MongoDB (`library.draft`).
 
 ## 3. Roster and teams
@@ -54,7 +54,7 @@ Reference for the affordances: the 2024 draft planner at commit `97b9fd3` (point
   - a pick that was re-priced or newly banned → acknowledge (the price updates automatically; the suggestion explains the change).
 - Each suggestion has Accept and Dismiss, and the list has Accept all. A dismissed suggestion stays hidden until that line of the sheet changes again.
 - An add the points left can't cover waits. Its Accept is disabled, and a line under it gives the cost and the points left. Accept all takes every release, which refunds its points. It then takes the adds that still fit, in list order, and leaves the rest.
-- A count badge ("3 changes on the sheet") sits beside the Draft board's Sync button. It opens the **Draft sync** view in the right panel (desktop and tablet) or the editor sheet (phone). Nothing opens on its own and nothing toasts.
+- A count badge ("3 changes on the sheet") sits beside the Draft board's Sync button, and the same count follows the **Sync** team tab's label ("Sync 3"). The badge opens the Sync tab, on a phone by going to the Party tab with Sync selected. Nothing opens on its own and nothing toasts.
 
 ## 5. Where things live
 
@@ -63,15 +63,15 @@ Reference for the affordances: the 2024 draft planner at commit `97b9fd3` (point
 | Teams list | The draft's battle teams; the panel head shows the balance. No mode toggle or format select in the team controls (the league sets the format). |
 | Suggestions panel | **Draft board.** Tier tabs are point values ("17 pts", "1 pt"). Banned Pokémon are not on the board at all. Cards show price and Drafted / Taken by <coach> / Can't afford states; unavailable cards are disabled with the reason. Search, role and support filters work over the board. Click drafts a Pokémon; drag onto the party is refused for undrafted Pokémon ("Draft it first"). |
 | Box drawer and Box tab | **Roster row.** No drawer: the roster is one horizontally scrolling row of picks on the main screen, between the board's tabs and its cards, with the balance beside it. Each pick shows its price and release. The whole chip is the click and drag target; a pick already on the open team is tinted and keeps that tint on hover. Hovering release darkens its icon only, with no gray fill on it or the chip. Click or drag a pick onto the party to add it to the open team. |
-| Inspector | Adds the **Draft sync** view. Item and evolution editors respect the roster and Mega rules. Team analysis moves to the team tabs, so the inspector keeps only per-Pokémon editors. |
+| Inspector | Item and evolution editors respect the roster and Mega rules. Team analysis and Draft sync live in the team tabs, so the inspector keeps only per-Pokémon editors. |
 | Phone Browse: Suggestions / Box | One view: party row, board filters, the roster row, then the board's cards. |
 
 ### Team tabs
 
-The prep views from a league's planning sheet, on one strip of tabs: **Pokémon**, **Roster**, **Types**, **Stats**, **Moves**, **Legality** and **Compare**. They exist only in Draft Mode.
+The prep views from a league's planning sheet, on one strip of tabs: **Pokémon**, **Roster**, **Types**, **Stats**, **Moves**, **Legality**, **Compare** and **Sync**. They exist only in Draft Mode.
 
 - **Where.** Desktop: across the top of the card and the inspector. Pokémon shows both as before. Every other tab replaces them with one wide pane, with the party row kept at its bottom. Tablet: the top of the merged panel. Phone: the top of the Party tab, fading at its right edge where it scrolls.
-- **Which team.** A select over every tab but Pokémon picks what it shows: your roster, a coach's picks (your own column on the sheet comes last) or a battle team. A battle team member holding its Mega Stone counts as the Mega. Picking a party member or opening a team goes back to Pokémon.
+- **Which team.** A select over every tab but Pokémon, Legality and Sync picks what it shows: your roster, a coach's picks (your own column on the sheet comes last) or a battle team. A battle team member holding its Mega Stone counts as the Mega. Picking a party member or opening a team goes back to Pokémon.
 - **Roster.** Each pick with its types, abilities and price, and above them the points left, points spent, picks and format.
 - **Types.** Each pick against the 18 attacking types (0, ¼, ½, 2, 4), then a net row (resistances and immunities minus weaknesses) and a count of each type on the team. A pane too narrow for 18 columns lists the types down the side instead. Under it, the open battle team's weaknesses and coverage, from the inspector's Team analysis, show whichever team is picked.
 - **Abilities in matchups.** A battle team member's set ability counts. A roster or coach pick has no set, so an ability counts only when every ability its species can have gives the same immunity or resistance. The rule covers Levitate, Earth Eater, Flash Fire, Well-Baked Body, Water Absorb, Storm Drain, Dry Skin, Volt Absorb, Lightning Rod, Motor Drive, Sap Sipper, Thick Fat, Heatproof, Water Bubble, Purifying Salt, Fluffy and Wonder Guard, and applies to every matchup view in Draft Mode.
@@ -79,6 +79,7 @@ The prep views from a league's planning sheet, on one strip of tabs: **Pokémon*
 - **Moves.** Who can learn each support move, grouped as on the card: Hazards, Momentum, Disruption, Status and Terrain. Champions formats read the Champions learnsets, as the card does.
 - **Legality.** The validator's problems and their Fix buttons, from the inspector's Team analysis.
 - **Compare.** Two of the same choices side by side, never one against itself. Averages pairs each base stat, BST, points and picks, with the higher stat in blue. Rankings lists both sides in one order by a chosen stat, speed first. Types gives each side's weaknesses, resistances, net and type count. Moves puts each support move between the two sides' learners.
+- **Sync.** Where the roster differs from the sheet, as in section 4, with Accept, Dismiss and Accept all. Its label carries the count of waiting changes, and nothing when there are none.
 
 ## 6. Rules enforcement
 

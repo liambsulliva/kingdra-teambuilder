@@ -5,9 +5,11 @@ import { Legality, TeamCoverage } from '@/components/inspector/AnalysisViews';
 import { Select, Tab } from '@/components/ui/controls';
 import { ROSTER_SIDE, sidesOf, totalPoints, type Side } from '@/lib/draft/analysis';
 import { formatLabel } from '@/lib/dex';
+import { suggestions } from '@/lib/draft/draft';
 import { MAX_TEAM_SIZE } from '@/lib/model';
 import { useDraft, useOpenTeam, useStore, type DraftView } from '@/lib/store';
 import { pts } from './DraftBoard';
+import { DraftSyncView } from './DraftSyncView';
 import { CompareView } from './analysis/CompareView';
 import { MatchupGrid } from './analysis/MatchupGrid';
 import { MoveCoverage } from './analysis/MoveCoverage';
@@ -22,17 +24,21 @@ const VIEWS: [DraftView, string][] = [
 	['moves', 'Moves'],
 	['legality', 'Legality'],
 	['compare', 'Compare'],
+	['sync', 'Sync'],
 ];
 
 /** The team tabs. Pokémon is the card and side panel, and every other tab is a view of the whole team. */
 export function TeamTabs({ className = '' }: { className?: string }) {
 	const view = useStore((s) => s.draftView);
 	const setDraftView = useStore((s) => s.setDraftView);
+	const draft = useDraft();
+	const waiting = useMemo(() => (draft ? suggestions(draft).length : 0), [draft]);
 	return (
 		<div role='tablist' aria-label='Team views' className={`scrollbar-none flex shrink-0 items-center gap-5 overflow-x-auto [&>button]:text-base ${className}`}>
 			{VIEWS.map(([id, label]) => (
 				<Tab key={id} selected={view === id} onClick={() => setDraftView({ draftView: id })}>
 					{label}
+					{id === 'sync' && waiting > 0 && <span className='tabular-nums'> {waiting}</span>}
 				</Tab>
 			))}
 		</div>
@@ -82,6 +88,12 @@ export function DraftAnalysis({ view }: { view: Exclude<DraftView, 'pokemon'> })
 	const setDraftView = useStore((s) => s.setDraftView);
 	const sides = useMemo(() => (draft ? sidesOf(draft, teams) : []), [draft, teams]);
 	if (!draft) return null;
+	if (view === 'sync')
+		return (
+			<section aria-label='Draft sync' className='flex max-w-[640px] flex-col'>
+				<DraftSyncView />
+			</section>
+		);
 	if (view === 'legality')
 		return (
 			<section aria-label={`${team.name} legality`} className='flex max-w-[640px] flex-col gap-3 [&>section>div:first-child]:flex-col [&>section>div:first-child]:items-start [&>section>div:first-child]:gap-0.5'>

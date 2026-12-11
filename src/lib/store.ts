@@ -34,12 +34,10 @@ export type InspectorView =
 	| 'details'
 	| 'matchups'
 	| 'pokedex'
-	| 'locations'
-	/** Draft Mode: where the roster differs from the league sheet. */
-	| 'draftSync';
+	| 'locations';
 
 /** Draft Mode's team tabs: Pokémon is the card and side panel, the rest are team-wide views. */
-export type DraftView = 'pokemon' | 'roster' | 'types' | 'stats' | 'moves' | 'legality' | 'compare';
+export type DraftView = 'pokemon' | 'roster' | 'types' | 'stats' | 'moves' | 'legality' | 'compare' | 'sync';
 
 /** A legality fix waiting for confirmation in the dialog. */
 export interface PendingFix {
@@ -896,7 +894,7 @@ export const useStore = create<Store>()((set, get) => {
 			if (s.draftMode) {
 				// A new sheet for the draft on screen: the league and format change in place.
 				set((x) => ({ library: touch({ ...x.library, teams: draft.teams, draft }) }));
-				if (hasChanges) get().setInspector('draftSync');
+				if (hasChanges) set({ draftView: 'sync' });
 				return;
 			}
 			set((x) => ({ library: touch({ ...x.library, draft }) }));

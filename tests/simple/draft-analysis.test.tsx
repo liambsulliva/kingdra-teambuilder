@@ -102,8 +102,10 @@ describe('sides', () => {
 });
 
 /** Opens the app in Draft Mode with a full roster and one battle team member, and returns that member. */
-const openDraft = async () => {
+const openDraft = async ({ unrostered = 0 } = {}) => {
 	const d = draft();
+	// leaving sheet picks off the roster makes sync suggestions
+	d.roster = d.roster.slice(unrostered);
 	const kingdra = newSet('Kingdra');
 	d.teams[0].members.push(kingdra);
 	resetStore({ ...emptyLibrary(), draft: d });
@@ -179,6 +181,28 @@ describe.each(LAYOUTS)('team views on %s', (layout, size) => {
 		useStore.getState().addMember('Muk');
 		await flush();
 		expect(button('Stats', byLabel('Team views')).getAttribute('aria-selected')).toBe('true');
+	});
+});
+
+describe.each(LAYOUTS)('sync tab on %s', (layout, size) => {
+	it('counts the waiting changes on its label and opens from the board', async () => {
+		Object.assign(viewport, size);
+		await openDraft({ unrostered: 1 });
+		expect(button(/^Sync/, byLabel('Team views')).textContent).toBe('Sync 1');
+		// the inspector no longer has a sync view of its own
+		expect(queryByLabel('Draft sync')).toBeNull();
+		if (layout === 'phone') click(button('Browse', document.querySelector('nav')!));
+		click(button(/1 change on/));
+		await flush();
+		expect(button(/^Sync/, byLabel('Team views')).getAttribute('aria-selected')).toBe('true');
+		expect(hasText('Annihilape', byLabel('Draft sync'))).toBe(true);
+		expect(document.querySelector('[role="dialog"]')).toBeNull();
+	});
+
+	it('shows no count when nothing is waiting', async () => {
+		Object.assign(viewport, size);
+		await openDraft();
+		expect(button(/^Sync/, byLabel('Team views')).textContent).toBe('Sync');
 	});
 });
 

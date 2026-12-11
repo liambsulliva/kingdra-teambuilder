@@ -238,7 +238,7 @@ export function DraftBoard() {
 	const roster = useStore((s) => s.library.draft?.roster.length ?? 0);
 	const setCarousel = useStore((s) => s.setCarousel);
 	const setDialog = useStore((s) => s.setDialog);
-	const setInspector = useStore((s) => s.setInspector);
+	const setDraftView = useStore((s) => s.setDraftView);
 	const [paged, setPaged] = useState({ key: '', limit: 60 });
 	const pageKey = `${filterKey}:${shownSearch}`;
 	const limit = paged.key === pageKey ? paged.limit : 60;
@@ -274,7 +274,7 @@ export function DraftBoard() {
 				<RosterRow className='flex-1 [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]' />
 				{/* Sync and the league sheet sit together, as close as the sync label and its button. */}
 				<span className='flex shrink-0 items-center gap-1'>
-					<DraftSyncStatus onChanges={() => setInspector('draftSync')} />
+					<DraftSyncStatus onChanges={() => setDraftView({ draftView: 'sync' })} />
 					<IconButton icon='details' label='League sheet' onClick={() => setDialog('draftSetup')} tooltip='above' tooltipAlign='end' />
 				</span>
 			</div>

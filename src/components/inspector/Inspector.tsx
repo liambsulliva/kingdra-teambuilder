@@ -10,7 +10,6 @@ import { MovesView } from './MovesView';
 import { AbilityView, DetailsView, ItemView, LevelView, NatureView, TeraView } from './Pickers';
 import { MatchupsView, TeamView } from './AnalysisViews';
 import { LocationsView, PokedexView } from './PokedexViews';
-import { DraftSyncView } from '@/components/draft/DraftSyncView';
 
 /**
  * Right panel. Views swap instantly by design: no transition here. In the merged
@@ -39,13 +38,13 @@ export function Inspector() {
 		? [['team', 'team', 'Team analysis'], ['pokedex', 'pokedex', 'Pokédex'], ['locations', 'locations', 'Locations'], ...shown, ['matchups', 'matchups', 'Matchups']]
 		: [['team', 'team', 'Team analysis'], ['stats', 'stats', 'Stats'], ...shown, ['matchups', 'matchups', 'Matchups'], ['details', 'details', 'Details']];
 	// Draft Mode moves Team analysis into the team tabs, so this panel keeps the per-Pokémon editors.
-	const withDraft: [InspectorView, IconName, string][] = draftMode ? [...views.filter(([v]) => v !== 'team'), ['draftSync', 'sync', 'Draft sync']] : views;
+	const withDraft = draftMode ? views.filter(([v]) => v !== 'team') : views;
 	// Merged: the card comes first.
 	const tabs: [InspectorView, IconName, string][] = merged ? [['card', 'party', 'Party and card'], ...withDraft] : withDraft;
-	const needsMember = (v: InspectorView) => v !== 'team' && v !== 'card' && v !== 'draftSync';
-	const home: InspectorView = merged ? 'card' : !draftMode ? 'team' : member ? tabs[0][0] : 'draftSync';
-	const current: InspectorView =
-		(view === 'card' && !merged) || (view === 'draftSync' && !draftMode) || (view === 'team' && draftMode) ? home : needsMember(view) && !member ? home : view;
+	const needsMember = (v: InspectorView) => v !== 'team' && v !== 'card';
+	// Draft Mode has no team view here, so with no member on the card an editor tab stays selected over a prompt
+	const home: InspectorView = merged ? 'card' : draftMode ? tabs[0][0] : 'team';
+	const current: InspectorView = (view === 'card' && !merged) || (view === 'team' && draftMode) ? home : needsMember(view) && !member && !draftMode ? home : view;
 
 	const strip = (
 		<div className='flex min-h-[48px] shrink-0 flex-wrap items-center gap-0.5 border-b border-line px-4 py-1'>
@@ -72,8 +71,8 @@ export function Inspector() {
 
 	let body: React.ReactNode = null;
 	if (current === 'team') body = <TeamView team={team} />;
-	else if (current === 'draftSync') body = <DraftSyncView />;
-	else if (member) {
+	else if (!member) body = <p className='text-base text-muted'>Pick a party member to edit it here.</p>;
+	else {
 		const props = { team, member };
 		body = {
 			stats: <StatsView {...props} />,
@@ -87,7 +86,7 @@ export function Inspector() {
 			matchups: <MatchupsView {...props} />,
 			pokedex: <PokedexView {...props} />,
 			locations: <LocationsView {...props} />,
-		}[current as Exclude<InspectorView, 'team' | 'card' | 'draftSync'>];
+		}[current as Exclude<InspectorView, 'team' | 'card'>];
 	}
 
 	return (

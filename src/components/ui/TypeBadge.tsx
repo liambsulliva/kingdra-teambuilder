@@ -38,9 +38,17 @@ export const typeText = (type: string) => {
 	return against(1) >= against(luminance('#0A0A0A')) ? '#FFFFFF' : '#0A0A0A';
 };
 
-export function TypeBadge({ type, onClick, small }: { type: string; onClick?: () => void; small?: boolean }) {
+/** `short` gives the first three letters, small, for a cell too narrow for the name. */
+export function TypeBadge({ type, onClick, small, short }: { type: string; onClick?: () => void; small?: boolean; short?: boolean }) {
 	const style = { backgroundColor: TYPE_COLORS[type] ?? '#9FA19F', color: typeText(type) };
-	const cls = `inline-flex shrink-0 items-center rounded font-medium ${small ? 'h-4 px-1 text-2xs' : 'h-5 px-1.5 text-xs'}`;
+	const cls = `inline-flex shrink-0 items-center rounded font-medium ${small || short ? 'h-4 px-1 text-2xs' : 'h-5 px-1.5 text-xs'}`;
+	if (short)
+		return (
+			<span className={cls} style={style} title={type}>
+				<span aria-hidden>{type.slice(0, 3)}</span>
+				<span className='sr-only'>{type}</span>
+			</span>
+		);
 	if (!onClick) return <span className={cls} style={style}>{type}</span>;
 	return (
 		<button type='button' onClick={onClick} className={`squishy ${cls} hover:brightness-95`} style={style} title={`${type} matchups`}>
