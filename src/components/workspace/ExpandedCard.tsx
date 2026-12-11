@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
 import { Icon } from '@/components/ui/Icon';
 import { Button } from '@/components/ui/controls';
-import { TypeBadge, TypeSwatch } from '@/components/ui/TypeBadge';
+import { TypeBadge } from '@/components/ui/TypeBadge';
 import { PokemonIcon, PokemonSprite } from '@/components/pokemon/PokemonIcon';
 import { defaultAbility, evolutionLine, fieldsFor, getMove, getNature, getSpecies } from '@/lib/dex';
 import { exportSet, smogonPatch, type SmogonSet } from '@/lib/showdown';
@@ -96,9 +96,10 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 
 	return (
 		<div className='relative w-full [container-type:inline-size]'>
-		<section aria-label={`${member.name || member.species} set`} className='flex w-full max-w-[580px] flex-col gap-4'>
+		{/* a wide pane puts the moves beside the key rows and Support, under the name, filling their height */}
+		<section aria-label={`${member.name || member.species} set`} className='flex w-full max-w-[580px] flex-col [@container(min-width:600px)]:grid [@container(min-width:600px)]:max-w-none [@container(min-width:600px)]:grid-cols-[minmax(262px,max-content)_minmax(300px,1fr)] [@container(min-width:600px)]:grid-rows-[auto_auto_auto_1fr] [@container(min-width:600px)]:content-start [@container(min-width:600px)]:gap-x-2'>
 			{/* pl-2: the sprite lines up with the key row labels below. */}
-			<div className='flex gap-4 pl-2 md:gap-6'>
+			<div className='mb-4 flex gap-4 pl-2 md:gap-6 [@container(min-width:600px)]:col-span-2 [@container(min-width:600px)]:mb-3'>
 				{/* Top-aligned: the sprite's top edge lines up with the name's. */}
 				<div data-card-sprite className='flex size-[72px] shrink-0 items-start justify-center self-start md:size-[96px]'>
 					<PokemonSprite species={member.species} shiny={member.shiny} size={mobile ? 72 : 96} />
@@ -161,45 +162,48 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 				</div>
 			)}
 
-			<div className='flex flex-col gap-2'>
-				{/* The set buttons follow the Load button inline and wrap back to the left edge. */}
-				<div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-2'>
-					<span className='text-xs text-muted'>Moves</span>
-					<button type='button' onClick={loadSmogon} className='text-xs font-medium text-muted hover:text-fg'>
-						Load Smogon Set
-					</button>
-					{sets &&
-						Object.entries(sets).map(([name, set]) => (
-							<Button key={name} className='!h-7 !px-2 !text-xs' onClick={() => applySet(name, set)}>
-								{name}
-							</Button>
-						))}
-				</div>
-				{support.length > 0 && (
-					<div className='relative z-20 flex flex-wrap items-center gap-1.5 pl-2'>
-						{/* The row is its own layer (z-20), so an open tooltip sits above the move cells. */}
-						<span className='mr-1 text-xs text-muted'>Support</span>
-						{support.map((g) => (
-							<span
-								key={g.name}
-								tabIndex={0}
-								data-support
-								aria-expanded={mobile ? tapped === g.name : undefined}
-								onClick={mobile ? () => setTapped((t) => (t === g.name ? null : g.name)) : undefined}
-								className='group/support relative inline-flex h-5 items-center rounded border border-line px-1.5 text-2xs text-muted hover:text-fg'
-							>
-								{g.name}
-								<span
-									role='tooltip'
-									className={`pointer-events-none absolute left-0 top-6 z-50 w-max max-w-[260px] rounded bg-fg px-2 py-1 text-xs leading-5 text-bg opacity-0 transition-opacity duration-150 group-hover/support:opacity-100 group-focus-visible/support:opacity-100 ${mobile ? (tapped === g.name ? 'opacity-100' : 'hidden') : 'max-md:hidden'}`}
-								>
-									{g.moves.join(', ')}
-								</span>
-							</span>
-						))}
+			{/* a wide pane keeps the Moves label, Load and Support under the details on the left, and the move cells on the right */}
+			<div className='flex flex-col gap-2 [@container(min-width:600px)]:contents'>
+				<div className='flex flex-col [@container(min-width:600px)]:col-start-1'>
+					{/* The set buttons follow the Load button inline and wrap back to the left edge. */}
+					<div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-2 min-h-7'>
+						<span className='text-xs text-muted'>Moves</span>
+						<button type='button' onClick={loadSmogon} className='text-xs font-medium text-muted hover:text-fg'>
+							Load Smogon Set
+						</button>
+						{sets &&
+							Object.entries(sets).map(([name, set]) => (
+								<Button key={name} className='!h-7 !px-2 !text-xs' onClick={() => applySet(name, set)}>
+									{name}
+								</Button>
+							))}
 					</div>
-				)}
-				<div className='grid grid-cols-2 gap-2'>
+					{support.length > 0 && (
+						<div className='relative z-20 flex flex-wrap items-center gap-1.5 pl-2 min-h-7'>
+							{/* The row is its own layer (z-20), so an open tooltip sits above the move cells. On a wide pane it opens upward, so the hidden tooltip adds no scroll height under the card. */}
+							<span className='mr-1 text-xs text-muted'>Support</span>
+							{support.map((g) => (
+								<span
+									key={g.name}
+									tabIndex={0}
+									data-support
+									aria-expanded={mobile ? tapped === g.name : undefined}
+									onClick={mobile ? () => setTapped((t) => (t === g.name ? null : g.name)) : undefined}
+									className='group/support relative inline-flex h-5 items-center rounded border border-line px-1.5 text-2xs text-muted hover:text-fg'
+								>
+									{g.name}
+									<span
+										role='tooltip'
+										className={`pointer-events-none absolute left-0 top-6 z-50 [@container(min-width:600px)]:bottom-6 [@container(min-width:600px)]:top-auto w-max max-w-[260px] rounded bg-fg px-2 py-1 text-xs leading-5 text-bg opacity-0 transition-opacity duration-150 group-hover/support:opacity-100 group-focus-visible/support:opacity-100 ${mobile ? (tapped === g.name ? 'opacity-100' : 'hidden') : 'max-md:hidden'}`}
+									>
+										{g.moves.join(', ')}
+									</span>
+								</span>
+							))}
+						</div>
+					)}
+				</div>
+				<div className='grid grid-cols-2 gap-2 [@container(min-width:600px)]:col-start-2 [@container(min-width:600px)]:row-span-2 [@container(min-width:600px)]:row-start-2 [@container(min-width:600px)]:content-start'>
 					{Array.from({ length: MAX_MOVES }, (_, i) => (
 						<MoveCell
 							key={i}
@@ -294,20 +298,20 @@ function MoveCell({ team, slot, move, active, flagged, onClick }: { team: Team; 
 			{...attributes}
 			data-move-slot={slot}
 			onClick={onClick}
-			className={`drag-source flex h-14 flex-col justify-center gap-1 rounded-md px-3 text-left transition-colors ${isDragging ? 'opacity-40' : ''} ${
+			className={`drag-source flex h-14 flex-col justify-center gap-1 rounded-md px-3 text-left transition-colors [@container(min-width:600px)]:h-[66px] [@container(min-width:600px)]:px-4 ${isDragging ? 'opacity-40' : ''} ${
 				over ? 'border border-dashed border-accent bg-accent-soft' : move ? (active ? 'border-[1.5px] border-accent' : 'border border-line hover:border-line-strong') : `border border-dashed ${dropping ? 'border-accent' : 'border-line-strong'} hover:bg-hover`
 			}`}
 		>
 			<span className='sr-only'>{move ? `Move ${slot + 1}: ` : `Move ${slot + 1}: empty. `}</span>
 			{move ? (
 				<>
-					<span className='flex items-center gap-1.5 text-base font-medium'>
-						{move}
+					<span className='flex min-w-0 items-center gap-1.5 text-base font-medium'>
+						<span className='truncate'>{move}</span>
 						{flagged && <Icon name='warning' className='text-danger' />}
 					</span>
 					<span className='flex items-center gap-1.5 text-xs text-muted'>
-						{data && <TypeSwatch type={data.type} />}
-						{data ? `${data.type} - ${data.category}${data.basePower ? ` - ${data.basePower}` : ''}` : 'Unknown move'}
+						{data && <TypeBadge type={data.type} />}
+						<span className='whitespace-nowrap'>{data ? `${data.category}${data.basePower ? ` - ${data.basePower}` : ''}` : 'Unknown move'}</span>
 					</span>
 					<span className='sr-only'>. Change</span>
 				</>

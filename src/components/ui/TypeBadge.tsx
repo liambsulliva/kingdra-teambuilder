@@ -56,7 +56,3 @@ export function TypeBadge({ type, onClick, small, short }: { type: string; onCli
 		</button>
 	);
 }
-
-export function TypeSwatch({ type }: { type: string }) {
-	return <span aria-hidden className='inline-block size-2 shrink-0 rounded-sm' style={{ backgroundColor: TYPE_COLORS[type] }} />;
-}

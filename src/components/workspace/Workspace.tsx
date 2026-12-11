@@ -40,7 +40,7 @@ export function Workspace({ empty }: { empty?: React.ReactNode } = {}) {
 				)}
 			</div>
 			{/* While the Box is open the party rides on the drawer instead. */}
-			<div className='pt-2'>{boxOpen ? <div className='h-14' /> : <PartyRow />}</div>
+			<div className='pt-6'>{boxOpen ? <div className='h-14' /> : <PartyRow />}</div>
 		</div>
 	);
 }
