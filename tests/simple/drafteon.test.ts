@@ -62,6 +62,9 @@ describe('Drafteon import', () => {
 		expect(drafteonSpecies('CHARIZARD', 'MEGA X')).toBe('Charizard-Mega-X');
 		expect(drafteonSpecies('BASCULEGION', 'FEMALE')).toBe('Basculegion-F');
 		expect(drafteonSpecies('NINETALES', 'ALOLA')).toBe('Ninetales-Alola');
+		expect(drafteonSpecies('DARMANITAN', 'GALAR_STANDARD')).toBe('Darmanitan-Galar');
+		expect(drafteonSpecies('DARMANITAN', 'GALAR_ZEN')).toBe('Darmanitan-Galar-Zen');
+		expect(drafteonSpecies('ROCKRUFF', 'OWN_TEMPO')).toBe('Rockruff-Dusk');
 		expect(drafteonSpecies('KINGDRA', 'NOT A FORM')).toBeNull();
 	});
 

@@ -24,8 +24,9 @@ const list = (v: unknown): Rec[] => (Array.isArray(v) ? v : v && typeof v === 'o
 
 const isDrafteonExport = (v: unknown): v is DrafteonExport => rec(v).kingdra === 'drafteon';
 
-// Drafteon spells forms as upper-case variants ("PALDEA-AQUA-BREED", "MEGA X", "FEMALE").
-const VARIANTS: Record<string, string> = { female: 'F', male: '' };
+// Drafteon spells forms as upper-case variants ("PALDEA_AQUA_BREED", "MEGA_X", "FEMALE").
+// Own Tempo Rockruff is Rockruff-Dusk, because only it evolves into Lycanroc-Dusk.
+const VARIANTS: Record<string, string> = { female: 'F', male: '', 'galar-standard': 'Galar', 'own-tempo': 'Dusk' };
 
 /** The Showdown name for a Drafteon Pokémon, or null. A variant that doesn't resolve never falls back to the base form. */
 export function drafteonSpecies(name: string, variant: string) {
