@@ -7,8 +7,12 @@ import { PokemonIcon } from '@/components/pokemon/PokemonIcon';
 import { addAndLand } from '@/components/motion/choreography';
 import { costOf, priceOf, takenBy, teamSpecies } from '@/lib/draft/draft';
 import type { Draft, RosterEntry } from '@/lib/draft/types';
+import type { DragData } from '@/lib/drag';
 import { useDraft, useOpenTeam, useStore } from '@/lib/store';
 import { pts } from './DraftBoard';
+
+/** The drag data of a roster pick, shared by the roster row and the Roster tab. */
+export const rosterDrag = (entry: Pick<RosterEntry, 'uid' | 'species'>) => ({ kind: 'candidate', species: teamSpecies(entry.species), entry: entry.uid }) satisfies DragData;
 
 /** What is wrong with a pick against the current sheet, or null. The pick stays until the user releases it. */
 function pickProblem(draft: Draft, entry: RosterEntry, taken: Map<string, string>) {
@@ -33,7 +37,7 @@ function RosterChip({ entry, draft, taken }: { entry: RosterEntry; draft: Draft;
 	const unassignable = taken.has(entry.species);
 	const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
 		id: `roster:${entry.uid}`,
-		data: { kind: 'candidate', species: name },
+		data: rosterDrag(entry),
 		disabled: unassignable,
 	});
 	const problem = pickProblem(draft, entry, taken);

@@ -9,6 +9,8 @@ export interface DragData {
 	/** A member's uid and the team it currently belongs to. */
 	uid?: string;
 	teamId?: string;
+	/** A roster pick's entry uid: released when it is dropped on nothing. */
+	entry?: string;
 	box?: number;
 	slot?: number;
 	move?: string;
@@ -34,7 +36,7 @@ export function accepts(drag: DragData, over: DropTarget): boolean {
 	const own = drag.teamId === open.id;
 	// A move dragged off its slot is removed wherever it is dropped; a move from the pool only lands on a slot.
 	if (drag.kind === 'move') return over?.kind === 'moveslot' || drag.slot !== undefined;
-	if (!over) return own && drag.kind === 'member'; // released outside: remove (poof)
+	if (!over) return (own && drag.kind === 'member') || (drag.kind === 'candidate' && !!drag.entry); // released outside: remove (poof)
 	// Dropped on the card (its move slots included), a Pokémon goes onto the card, joining the party if it needs a place.
 	if (over.kind === 'card' || over.kind === 'moveslot') {
 		if (drag.kind === 'member') return own || hasRoom(open);

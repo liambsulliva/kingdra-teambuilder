@@ -148,7 +148,7 @@ export function DraftAnalysis({ view }: { view: Exclude<DraftView, 'pokemon'> })
 				<p className='text-base text-muted'>{side.name} has no picks yet.</p>
 			) : (
 				{
-					roster: <RosterTable {...props} />,
+					roster: <RosterTable {...props} isRoster={side.id === ROSTER_SIDE} />,
 					stats: <StatTable {...props} />,
 					moves: <MoveCoverage {...props} />,
 				}[view]
