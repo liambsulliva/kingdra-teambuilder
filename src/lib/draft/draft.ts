@@ -19,7 +19,7 @@ export function defaultSettings(league: League, previous?: DraftSettings): Draft
 		format: [previous?.format, league.rules.format].find(isSupported) ?? DEFAULT_FORMAT,
 		points: firstFound(league.budget.points, 100),
 		picks: firstFound(league.budget.picks, 11),
-		coach: previous?.coach && league.coaches.some((c) => c.name === previous.coach) ? previous.coach : null,
+		coach: [previous?.coach, league.you].find((name) => league.coaches.some((c) => c.name === name)) ?? null,
 	};
 }
 
@@ -135,6 +135,9 @@ export function draftIssues(draft: Pick<Draft, 'league' | 'settings' | 'roster'>
 	return out;
 }
 
+/** What to call the league's source at the start of a sentence. */
+export const siteOf = (league: League) => (league.source.kind === 'drafteon' ? 'Drafteon' : 'The sheet');
+
 export interface Suggestion {
 	/** Stable per line of the sheet, so a dismissal outlives a sync that doesn't change it. */
 	key: string;
@@ -150,13 +153,15 @@ export function allSuggestions(draft: Draft): Suggestion[] {
 	const out: Suggestion[] = [];
 	const taken = takenBy(draft);
 	const mine = draft.league.coaches.find((c) => c.name === draft.settings.coach);
+	const site = siteOf(draft.league);
 	for (const entry of draft.roster) {
 		const coach = taken.get(entry.species);
 		if (coach) out.push({ key: `release:${entry.species}`, value: coach, kind: 'release', species: entry.species, message: `${coach} drafted ${entry.species}. Release it from your roster?` });
+		else if (entry.dropped) out.push({ key: `drop:${entry.species}`, value: '', kind: 'release', species: entry.species, message: `${site} no longer has ${entry.species} on your team. Release it from your roster?` });
 	}
 	for (const pick of mine?.picks ?? []) {
 		if (!draft.roster.some((r) => r.species === pick.species))
-			out.push({ key: `add:${pick.species}`, value: '', kind: 'add', species: pick.species, message: `The sheet has ${pick.species} on your team. Add it to your roster?` });
+			out.push({ key: `add:${pick.species}`, value: '', kind: 'add', species: pick.species, message: `${site} has ${pick.species} on your team. Add it to your roster?` });
 	}
 	return out;
 }
@@ -197,6 +202,38 @@ export function acceptable(draft: Pick<Draft, 'league' | 'settings' | 'roster'>,
 	return out;
 }
 
+/** Whether two reads are of one league. A new file counts as the same league, since its name may change between uploads. */
+function isSameLeague(a: League, b: League) {
+	if (a.source.kind === 'google' && b.source.kind === 'google') return a.source.sheetId === b.source.sheetId;
+	if (a.source.kind === 'drafteon' && b.source.kind === 'drafteon') return a.source.leagueId === b.source.leagueId;
+	return a.source.kind === b.source.kind;
+}
+
+/**
+ * Whether confirming setup puts the coach's picks straight on the roster. It does for a league's first import. Once there is
+ * a roster for that league, a new read only suggests its changes in Draft sync.
+ */
+export function fillsRoster(previous: Pick<Draft, 'league' | 'settings' | 'roster'> | null | undefined, league: League, settings: DraftSettings) {
+	if (!previous || !isSameLeague(previous.league, league)) return true;
+	const isNewRead = league !== previous.league || settings.coach !== previous.settings.coach;
+	return isNewRead && !previous.roster.length;
+}
+
+/** The roster after the league is read again, marking picks the coach's team had before and has no longer. */
+export function markDropped(roster: RosterEntry[], before: League, after: League, coach: string | null): RosterEntry[] {
+	const picksIn = (league: League) => new Set(league.coaches.find((c) => c.name === coach)?.picks.map((p) => p.species));
+	if (!coach || !after.coaches.some((c) => c.name === coach) || !isSameLeague(before, after)) return roster;
+	const had = picksIn(before);
+	const has = picksIn(after);
+	return roster.map(({ dropped, ...entry }) => (!has.has(entry.species) && (dropped || had.has(entry.species)) ? { ...entry, dropped: true } : entry));
+}
+
+/** The draft with its coach's picks on the roster. The league already counts them, so they go on even past the points budget. */
+export function withCoachPicks(draft: Draft): Draft {
+	const adds = allSuggestions(draft).filter((s) => s.kind === 'add');
+	return { ...draft, roster: [...draft.roster, ...adds.map((s) => newRosterEntry(s.species))] };
+}
+
 /** The draft a confirmed setup starts, or the existing one re-read against a new sheet. Picks and teams are kept. */
 export function startDraft(league: League, settings: DraftSettings, previous?: Draft): Draft {
 	const format = settings.format;
@@ -206,7 +243,7 @@ export function startDraft(league: League, settings: DraftSettings, previous?: D
 	return {
 		league,
 		settings,
-		roster: previous?.roster ?? [],
+		roster: previous ? markDropped(previous.roster, previous.league, league, previous.settings.coach === settings.coach ? settings.coach : null) : [],
 		teams,
 		openTeamId: previous && teams.some((t) => t.id === previous.openTeamId) ? previous.openTeamId : teams[0].id,
 		dismissed: previous?.dismissed ?? {},

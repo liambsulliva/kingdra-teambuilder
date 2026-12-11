@@ -42,6 +42,8 @@ export interface League {
 	banned: string[];
 	complexBans: ComplexBan[];
 	coaches: Coach[];
+	/** The coach whose import this is, when the source says who ran it. */
+	you?: string;
 	budget: {
 		points: Found[];
 		picks: Found[];
@@ -73,6 +75,8 @@ export interface DraftSettings {
 export interface RosterEntry {
 	uid: string;
 	species: string;
+	/** The league had this on the user's team and a later read doesn't, so Draft sync suggests releasing it. */
+	dropped?: true;
 }
 
 /** The one draft a user keeps: the league, their roster and the battle teams built from it. */

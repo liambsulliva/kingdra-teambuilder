@@ -6,7 +6,7 @@ import { CodeBlock } from '@/components/ui/CodeBlock';
 import { Keys } from '@/components/ui/Keys';
 import { Button, NumberBox, Select } from '@/components/ui/controls';
 import { Dialog, Field } from '@/components/shell/Dialogs';
-import { costOf, defaultSettings, DRAFT_MODE_FORMATS, teamSpecies } from '@/lib/draft/draft';
+import { costOf, defaultSettings, DRAFT_MODE_FORMATS, fillsRoster, teamSpecies } from '@/lib/draft/draft';
 import { fetchLeague, uploadLeague } from '@/lib/draft/client';
 import { DRAFTEON_SCRIPT } from '@/lib/draft/drafteonScript';
 import type { DraftSettings, Found, League, LeagueSource } from '@/lib/draft/types';
@@ -15,11 +15,17 @@ import { useStore } from '@/lib/store';
 /** "A", "A and B", "A, B and C". */
 export const listOf = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
+const picks = (n: number) => `${n} ${n === 1 ? 'pick' : 'picks'}`;
 
 /** Whether the format follows the Rules tab. */
 function formatHint(league: League, format: string) {
 	if (league.rules.format === format) return 'From the Rules tab.';
 	return 'National Dex allows Pokémon, moves and items from past games.';
+}
+
+function coachHint(coach: string | null, isFilling: boolean) {
+	if (!coach) return 'Every Pokémon stays available, whoever has drafted it.';
+	return isFilling ? "Other coaches' picks become unavailable, and yours go on your roster." : 'Your roster stays as it is, and any changes to your picks wait in Draft sync.';
 }
 
 /** Where the sheet states a figure, and whether its places disagree. */
@@ -210,11 +216,11 @@ function SetupForm() {
 						<Field label='Format' hint={formatHint(league, settings.format)}>
 							<Select label='Format' value={settings.format} options={[...DRAFT_MODE_FORMATS]} onChange={(format) => patch({ format })} />
 						</Field>
-						<Field label='Coach' hint={settings.coach ? "Other coaches' picks become unavailable. Your own picks on the sheet become suggestions." : 'Every Pokémon stays available, whoever has drafted it.'}>
+						<Field label='Coach' hint={coachHint(settings.coach, fillsRoster(current, league, settings))}>
 							<Select
 								label='Coach'
 								value={settings.coach ?? ''}
-								options={[{ value: '', label: "I'm not a coach in this league" }, ...coaches.map((c) => ({ value: c.name, label: c.name }))]}
+								options={[{ value: '', label: "I'm not a coach in this league" }, ...coaches.map((c) => ({ value: c.name, label: `${c.name} (${picks(c.picks.length)})` }))]}
 								onChange={(v) => patch({ coach: v || null })}
 							/>
 						</Field>

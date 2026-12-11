@@ -10,6 +10,8 @@ interface DrafteonExport {
 	season: Rec;
 	teams: unknown;
 	trades: unknown;
+	/** The team of whoever ran the script, or null when they aren't a coach. */
+	myTeamID?: unknown;
 	pokemon: unknown;
 	format: Rec | null;
 }
@@ -41,37 +43,27 @@ function formatOf(format: Rec | null) {
 	return /nat\s*dex|national dex/i.test(str(format.Name)) ? 'gen9championsnatdexdraft' : 'gen9championsou';
 }
 
-/** Coaches and their picks, from each team's roster or else by replaying the season's draft picks and trades in order. */
+/** Each team by its id, as a coach named after the team, with the picks left after replaying the season's picks, trades and drops in order, as Drafteon does. */
 function readCoaches(data: DrafteonExport, speciesById: Map<string, string | null>) {
-	const teams = list(data.teams).map((t) => rec(t.Team ?? t));
 	const coachOf = new Map<string, Coach>();
-	teams.forEach((t, i) => {
-		const user = rec(t.User ?? t.Coach);
-		const name = str(user.Username) || str(user.Name) || str(t.TeamName) || str(t.Name) || `Team ${i + 1}`;
-		coachOf.set(str(t.ID), { name, picks: [] });
+	list(data.teams).forEach((t, i) => {
+		coachOf.set(str(t.ID), { name: str(t.Name) || `Team ${i + 1}`, picks: [] });
 	});
 	const owner = new Map<string, string>();
-	if (teams.some((t) => Array.isArray(t.RosterPokemon) || Array.isArray(t.RosterPokemonIDs))) {
-		for (const t of teams) {
-			const ids = [...list(t.RosterPokemon).map((p) => str(p.PokemonID)), ...(Array.isArray(t.RosterPokemonIDs) ? t.RosterPokemonIDs.map(str) : [])];
-			for (const id of ids) if (id) owner.set(id, str(t.ID));
-		}
-	} else {
-		const moves = list(data.trades).sort((a, b) => (num(a.OrderNumber) ?? 0) - (num(b.OrderNumber) ?? 0) || str(a.CreatedAt).localeCompare(str(b.CreatedAt)));
-		for (const m of moves) {
-			const id = str(m.PokemonID);
-			const from = str(m.FromTeamID);
-			if (!id) continue;
-			if (m.FromDraftboardID && m.ToTeamID) owner.set(id, str(m.ToTeamID));
-			else if (from && owner.get(id) === from && m.ToTeamID) owner.set(id, str(m.ToTeamID));
-			else if (from && owner.get(id) === from && m.ToDraftboardID) owner.delete(id);
-		}
+	const moves = list(data.trades).sort((a, b) => (num(a.OrderNumber) ?? 0) - (num(b.OrderNumber) ?? 0) || str(a.CreatedAt).localeCompare(str(b.CreatedAt)));
+	for (const m of moves) {
+		const id = str(m.PokemonID);
+		const from = str(m.FromTeamID);
+		if (!id) continue;
+		if (m.FromDraftboardID && m.ToTeamID) owner.set(id, str(m.ToTeamID));
+		else if (from && owner.get(id) === from && m.ToTeamID) owner.set(id, str(m.ToTeamID));
+		else if (from && owner.get(id) === from && m.ToDraftboardID) owner.delete(id);
 	}
 	for (const [id, team] of owner) {
 		const species = speciesById.get(id);
 		if (species) coachOf.get(team)?.picks.push({ species });
 	}
-	return [...coachOf.values()];
+	return coachOf;
 }
 
 /**
@@ -114,6 +106,7 @@ export function parseDrafteon(input: unknown): League {
 	}
 	for (const species of banned) rules.custom.push(`-${species}`);
 	const found = (value: number | null): Found[] => (value !== null && value > 0 ? [{ value, where: 'Drafteon season settings' }] : []);
+	const coaches = readCoaches(input, speciesById);
 	const leagueId = str(league.ID) || /lea_[a-z0-9]+/i.exec(str(input.url))?.[0] || '';
 	return {
 		source: { kind: 'drafteon', leagueId, url: str(input.url) || `https://drafteon.com/leagues/${leagueId}/draftpool` },
@@ -122,7 +115,8 @@ export function parseDrafteon(input: unknown): League {
 		tiers: [...tiers].map(([species, points]) => ({ species, points })).sort((a, b) => b.points - a.points || a.species.localeCompare(b.species)),
 		banned: [...banned],
 		complexBans: [],
-		coaches: readCoaches(input, speciesById),
+		coaches: [...coaches.values()],
+		you: coaches.get(str(input.myTeamID))?.name,
 		budget: { points: found(num(season.DraftBudget)), picks: found(num(season.MaxTeamDraftCount)) },
 		rules: { ...rules, custom: [...new Set(rules.custom)] },
 		unmatched: [...unmatched],
