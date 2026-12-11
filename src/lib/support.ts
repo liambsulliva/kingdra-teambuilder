@@ -1,4 +1,4 @@
-import { learnsetAt } from './dex';
+import { learnableMoves } from './dex';
 import type { Team } from './model';
 
 /** The support moves the card points out, grouped by the job they do. */
@@ -32,23 +32,25 @@ export interface SupportGroup {
 const toId = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const cache = new Map<string, Promise<SupportGroup[]>>();
 
-/** Support categories a species can know at its level in the team's generation, each with its matching moves. */
+/** Support categories a species can know at its level in the team's format, each with its matching moves. Reads the same learnsets as the move picker, so Champions uses its own. */
 export function supportFor(
 	team: Team,
 	species: string,
 	level: number
 ): Promise<SupportGroup[]> {
-	const wide = team.mode === 'casual' || team.format.includes('nationaldex');
-	const key = `${team.gen}:${wide}:${species}:${level}`;
+	const key = `${team.mode}:${team.gen}:${team.format}:${species}:${level}`;
 	let found = cache.get(key);
 	if (!found) {
 		found = (async () => {
-			const learnable = await learnsetAt(team, species, level);
+			const learnable = new Set(
+				(await learnableMoves(team, species, level)).map((m) => m.id as string)
+			);
 			return SUPPORT.map(({ name, moves }) => ({
 				name,
-				moves: moves.filter((m) => learnable[toId(m)]),
+				moves: moves.filter((m) => learnable.has(toId(m))),
 			})).filter((g) => g.moves.length);
 		})();
+		found.catch(() => cache.delete(key));
 		cache.set(key, found);
 	}
 	return found;

@@ -38,12 +38,14 @@ export function Inspector() {
 	const views: [InspectorView, IconName, string][] = casual
 		? [['team', 'team', 'Team analysis'], ['pokedex', 'pokedex', 'Pokédex'], ['locations', 'locations', 'Locations'], ...shown, ['matchups', 'matchups', 'Matchups']]
 		: [['team', 'team', 'Team analysis'], ['stats', 'stats', 'Stats'], ...shown, ['matchups', 'matchups', 'Matchups'], ['details', 'details', 'Details']];
+	// Draft Mode moves Team analysis into the team tabs, so this panel keeps the per-Pokémon editors.
+	const withDraft: [InspectorView, IconName, string][] = draftMode ? [...views.filter(([v]) => v !== 'team'), ['draftSync', 'sync', 'Draft sync']] : views;
 	// Merged: the card comes first.
-	const withDraft: [InspectorView, IconName, string][] = draftMode ? [...views, ['draftSync', 'sync', 'Draft sync']] : views;
 	const tabs: [InspectorView, IconName, string][] = merged ? [['card', 'party', 'Party and card'], ...withDraft] : withDraft;
 	const needsMember = (v: InspectorView) => v !== 'team' && v !== 'card' && v !== 'draftSync';
-	const home: InspectorView = merged ? 'card' : 'team';
-	const current: InspectorView = (view === 'card' && !merged) || (view === 'draftSync' && !draftMode) ? home : needsMember(view) && !member ? home : view;
+	const home: InspectorView = merged ? 'card' : !draftMode ? 'team' : member ? tabs[0][0] : 'draftSync';
+	const current: InspectorView =
+		(view === 'card' && !merged) || (view === 'draftSync' && !draftMode) || (view === 'team' && draftMode) ? home : needsMember(view) && !member ? home : view;
 
 	const strip = (
 		<div className='flex min-h-[48px] shrink-0 flex-wrap items-center gap-0.5 border-b border-line px-4 py-1'>

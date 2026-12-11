@@ -10,9 +10,8 @@ import { TypeBadge } from '@/components/ui/TypeBadge';
 import { CardSprite } from '@/components/pokemon/PokemonIcon';
 import { ROLE_OPTIONS, SUPPORT_OPTIONS } from '@/components/browse/BottomPanel';
 import { addAndLand } from '@/components/motion/choreography';
-import { Dex } from '@pkmn/dex';
 import { getSpecies, moveIndex } from '@/lib/dex';
-import type { Team } from '@/lib/model';
+import { boardSpecies } from '@/lib/draft/analysis';
 import { balance, pickState, siteOf, suggestions, takenBy, teamSpecies, type PickState } from '@/lib/draft/draft';
 import { lastSynced, syncDraft } from '@/lib/draft/sync';
 import { RosterRow } from './Roster';
@@ -28,14 +27,6 @@ export function boardTabs(tiers: readonly TierEntry[]) {
 	const prices = [...new Set(tiers.map((t) => t.points))].sort((a, b) => b - a);
 	return ['All', ...prices.map(pts)];
 }
-
-/** A board species. Champions Megas are "Future" to the team's dex, so they fall back to the full one. */
-const boardSpecies = (team: Pick<Team, 'mode' | 'gen' | 'format'>, name: string) => {
-	const s = getSpecies(team, name);
-	if (s) return s;
-	const raw = Dex.species.get(name);
-	return raw.exists ? raw : undefined;
-};
 
 export interface BoardItem {
 	species: string;

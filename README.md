@@ -118,6 +118,8 @@ Draft mode connects a team to your league's draft board in Google Sheets. Build 
 
 Kingdra reads the sheet live. Suggestions follow the board, and a Pokémon another coach has taken can't be added to your team.
 
+The team tabs over the card cover what a draft prep sheet does: each pick's types, abilities and price, a type matchup grid with net weaknesses, base stats sorted by any stat, and who learns each support move. Compare puts your roster, a rival coach's picks or a battle team against another, stat by stat.
+
 ## Design
 
 The design lives in the [Kingdra Swiss redesign Figma file](https://www.figma.com/design/H8XygLsOxYDmwr881Cxct5). It holds the components, the desktop and phone screens in light and dark, and motion storyboards with timings.

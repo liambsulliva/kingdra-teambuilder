@@ -35,3 +35,26 @@ describe('support moves', () => {
 		expect(groups.flatMap((g) => g.moves)).not.toContain('Dragon Dance');
 	});
 });
+
+describe('support moves in Champions', () => {
+	const champions = newTeam({
+		name: 'Test',
+		gen: 9,
+		format: 'gen9championsou',
+	});
+
+	it('reads the Champions learnsets, not gen 9', async () => {
+		expect(
+			group(await supportFor(champions, 'Starmie', 50), 'Terrain')
+		).toContain('Ice Spinner');
+		expect(
+			group(await supportFor(team, 'Starmie', 100), 'Terrain')
+		).not.toContain('Ice Spinner');
+		expect(
+			group(await supportFor(champions, 'Skarmory', 50), 'Hazards')
+		).not.toContain('Defog');
+		expect(group(await supportFor(team, 'Skarmory', 50), 'Hazards')).toContain(
+			'Defog'
+		);
+	});
+});

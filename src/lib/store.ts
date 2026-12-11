@@ -18,6 +18,7 @@ import {
 } from './model';
 import { abilitiesFor, canUseSpecies, defaultAbility, defaultLevel, formatLabel, formatsForGen, getSpecies } from './dex';
 import { acceptable, addRefusal, entriesFor, fillsRoster, markDropped, newRosterEntry, pickState, rosterSet, startDraft, suggestions, teamRefusal, teamSpecies, withCoachPicks, type Suggestion } from './draft/draft';
+import { ROSTER_SIDE } from './draft/analysis';
 import type { Draft, DraftSettings, League } from './draft/types';
 
 export type InspectorView =
@@ -36,6 +37,9 @@ export type InspectorView =
 	| 'locations'
 	/** Draft Mode: where the roster differs from the league sheet. */
 	| 'draftSync';
+
+/** Draft Mode's team tabs: Pokémon is the card and side panel, the rest are team-wide views. */
+export type DraftView = 'pokemon' | 'roster' | 'types' | 'stats' | 'moves' | 'legality' | 'compare';
 
 /** A legality fix waiting for confirmation in the dialog. */
 export interface PendingFix {
@@ -111,6 +115,10 @@ interface State {
 	draftSync: { status: 'idle' | 'syncing' | 'error'; message?: string; at?: number };
 	/** Roster entry waiting on the release confirm. */
 	pendingRelease: string | null;
+	draftView: DraftView;
+	/** The sides the draft views show and compare, by id from sidesOf. */
+	draftSide: string;
+	draftVersus: string | null;
 }
 
 interface Actions {
@@ -170,6 +178,7 @@ interface Actions {
 	/** A sync: league data replaces the old at once. The roster is left to the user. */
 	syncLeague(league: League): void;
 	setDraftSync(sync: State['draftSync']): void;
+	setDraftView(patch: Partial<Pick<State, 'draftView' | 'draftSide' | 'draftVersus'>>): void;
 	draftPick(species: string): boolean;
 	releasePick(uid: string): void;
 	confirmRelease(): void;
@@ -338,6 +347,9 @@ export const useStore = create<Store>()((set, get) => {
 			stock: { library: s.library, openTeamId: s.openTeamId },
 			draftMode: true,
 			library: { ...s.library, teams: draft.teams },
+			draftView: 'pokemon',
+			draftSide: ROSTER_SIDE,
+			draftVersus: null,
 			openTeamId: team.id,
 			selectedUid: pickFor(team, s.lastSelected),
 			inspector: restView(s),
@@ -424,6 +436,9 @@ export const useStore = create<Store>()((set, get) => {
 		stock: null,
 		draftSync: { status: 'idle' },
 		pendingRelease: null,
+		draftView: 'pokemon',
+		draftSide: ROSTER_SIDE,
+		draftVersus: null,
 
 		hydrate: (library) => {
 			const resume = get().draftMode || readDraftMode();
@@ -500,6 +515,7 @@ export const useStore = create<Store>()((set, get) => {
 					openTeamId: id,
 					selectedUid: pickFor(team, s.lastSelected),
 					inspector: restView(s),
+					draftView: 'pokemon',
 					activeMoveSlot: null,
 					carouselTab: tab,
 					carouselRole: 'All roles',
@@ -578,6 +594,7 @@ export const useStore = create<Store>()((set, get) => {
 			set((s) => ({
 				selectedUid: memberUid,
 				activeMoveSlot: null,
+				draftView: 'pokemon',
 				inspector: s.merged ? 'card' : memberUid
 					? openTeam().mode === 'casual'
 						? 'pokedex'
@@ -895,6 +912,7 @@ export const useStore = create<Store>()((set, get) => {
 			set({ draftSync: { status: 'idle', at: league.syncedAt } });
 		},
 		setDraftSync: (draftSync) => set({ draftSync }),
+		setDraftView: (patch) => set(patch),
 		draftPick: (species) => {
 			const draft = get().library.draft;
 			if (!draft) return false;
