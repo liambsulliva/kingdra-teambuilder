@@ -63,7 +63,7 @@ export function CodeBlock({ code, copyLabel = 'Copy code', onCopyFailed }: CodeB
 				</div>
 			)}
 			<span className='absolute right-2 top-2'>
-				<IconButton icon={isCopied ? 'check' : 'clipboard'} label={isCopied ? 'Copied' : copyLabel} tooltipAlign='end' className='bg-bg ring-1 ring-line' onClick={() => void copy()} />
+				<IconButton icon='clipboard' swap={{ icon: 'check', on: isCopied }} label={isCopied ? 'Copied' : copyLabel} tooltipAlign='end' className='bg-bg ring-1 ring-line' onClick={() => void copy()} />
 			</span>
 		</div>
 	);
