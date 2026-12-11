@@ -1,8 +1,10 @@
 /**
  * Pasted into the browser console on a Drafteon league page. It reads the league through Drafteon's own API with the
  * viewer's session and copies only the fields Kingdra reads, so Kingdra never holds a Drafteon login.
+ * It takes `copy` before the first await, because the console drops that helper once the pasted line has run.
  */
 export const DRAFTEON_SCRIPT = `(async () => {
+	const toClipboard = copy;
 	const id = (location.pathname.match(/\\/leagues\\/(lea_[a-z0-9]+)/i) || [])[1];
 	if (location.hostname !== 'drafteon.com' || !id) throw new Error('Open your league on drafteon.com, then run this again.');
 	const get = async (path) => {
@@ -40,10 +42,10 @@ export const DRAFTEON_SCRIPT = `(async () => {
 		format: format ? { Name: format.Name, MoveRuleset: format.MoveRuleset } : null,
 	});
 	try {
-		copy(out);
+		toClipboard(out);
 	} catch {
 		console.log(out);
-		return console.log('Kingdra: right-click the line above, choose Copy string contents, then paste it into Kingdra.');
+		return console.log('Kingdra could not copy the league. Press Copy at the end of the text above, then paste it into Kingdra.');
 	}
 	console.log('Kingdra: copied ' + pokemon.length + ' Pokémon and ' + all(teams).length + ' teams. Paste them into Kingdra.');
 })().catch((e) => console.error('Kingdra export failed: ' + e.message));`;

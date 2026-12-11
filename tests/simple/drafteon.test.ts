@@ -48,7 +48,11 @@ async function runScript(path = `/leagues/${LEAGUE}/draftpool`, status = 200) {
 		return key in api ? new Response(JSON.stringify({ Data: api[key] })) : new Response('{}', { status: 404 });
 	};
 	const console = { log: () => undefined, error: failed };
-	await new Function('location', 'fetch', 'copy', 'console', `return ${DRAFTEON_SCRIPT}`)({ hostname: 'drafteon.com', origin: 'https://drafteon.com', pathname: path }, fetch, (s: string) => (copied = s), console);
+	// the console only defines copy while the pasted line first runs, so it's gone after the script's first await
+	vi.stubGlobal('copy', (s: string) => (copied = s));
+	const done = new Function('location', 'fetch', 'console', `return ${DRAFTEON_SCRIPT}`)({ hostname: 'drafteon.com', origin: 'https://drafteon.com', pathname: path }, fetch, console);
+	vi.unstubAllGlobals();
+	await done;
 	return { copied, failed };
 }
 
