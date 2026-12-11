@@ -1,6 +1,7 @@
 import { Dex } from '@pkmn/dex';
-import { abilitiesFor, defaultLevel, effectiveness, getSpecies, learnableMoves, typesForGen } from '../dex';
+import { abilitiesFor, defaultLevel, getSpecies, learnableMoves, typesForGen } from '../dex';
 import { STATS, type PokemonSet, type StatID, type Team } from '../model';
+import { damageTaken } from '../matchups';
 import { SUPPORT } from '../support';
 import { priceOf, teamSpecies } from './draft';
 import type { Draft } from './types';
@@ -12,6 +13,8 @@ export interface SidePick {
 	species: string;
 	/** Absent when the board doesn't list the species. */
 	points?: number;
+	/** A battle team member's set ability, absent for draft picks. */
+	ability?: string;
 }
 
 /** One set of Pokémon the draft views can show: the roster, a coach's picks or a battle team. */
@@ -68,7 +71,9 @@ export const sidesOf = (draft: Pick<Draft, 'league' | 'settings' | 'roster'>, te
 				group: 'Battle teams',
 				picks: team.members.map((member) => {
 					const species = playedAs(member);
-					return { key: member.uid, species, points: points(species) ?? points(member.species) };
+					// a Mega has its own ability, not the one set on its base form
+					const ability = species === member.species && member.ability ? member.ability : undefined;
+					return { key: member.uid, species, points: points(species) ?? points(member.species), ability };
 				}),
 			})),
 	];
@@ -93,13 +98,23 @@ export interface TypeSummary {
 	count: number;
 }
 
+//* the abilities a pick's matchups count, its set ability or every one its species can have
+export const pickAbilities = (team: Context, pick: SidePick): string[] =>
+	pick.ability ? [pick.ability] : Object.values(boardSpecies(team, pick.species)?.abilities ?? {}).filter((a): a is string => !!a);
+
+//* what a pick takes from an attacking type, 1 when the board doesn't know its types
+export const pickTakes = (team: Context, pick: SidePick, attack: string) => {
+	const types = typesOf(team, pick.species);
+	return types.length ? damageTaken(team, attack, types, pickAbilities(team, pick)) : 1;
+};
+
 export const typeSummary = (team: Context, picks: SidePick[]): TypeSummary[] => {
-	const types = picks.map((pick) => typesOf(team, pick.species)).filter((t) => t.length);
+	const known = picks.filter((pick) => typesOf(team, pick.species).length);
 	return typesForGen(team.gen).map((type) => {
-		const hits = types.map((defend) => effectiveness(team, type, defend));
+		const hits = known.map((pick) => pickTakes(team, pick, type));
 		const weak = hits.filter((x) => x > 1).length;
 		const resist = hits.filter((x) => x < 1).length;
-		return { type, weak, resist, net: resist - weak, count: types.filter((t) => t.includes(type)).length };
+		return { type, weak, resist, net: resist - weak, count: known.filter((pick) => typesOf(team, pick.species).includes(type)).length };
 	});
 };
 
