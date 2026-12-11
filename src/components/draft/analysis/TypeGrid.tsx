@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { TypeIcon } from '@/components/ui/TypeIcon';
+import { TypeBadge } from '@/components/ui/TypeBadge';
 import { typesForGen } from '@/lib/dex';
 import { useIsMobile } from '@/lib/hooks';
 
@@ -28,7 +28,8 @@ export interface GridGroup {
 	rows: GridRow[];
 }
 
-const CELL = 22;
+// the narrowest cell that still fits a short badge
+const CELL = 30;
 // cells stop growing here, so a wide pane keeps them close to square
 const MAX_CELL = 36;
 
@@ -66,11 +67,11 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; 
 	const rows = groups.flatMap((group) => group.rows);
 	// one wrapper for both layouts, so the observer keeps measuring after a flip
 	const grid = isVertical ? (
-		<table aria-label={label} className='w-full table-fixed border-collapse' style={{ maxWidth: 28 + rows.length * MAX_CELL }}>
+		<table aria-label={label} className='w-full table-fixed border-collapse' style={{ maxWidth: 56 + rows.length * MAX_CELL }}>
 			<thead>
 				{groups.some((group) => group.label) && (
 					<tr>
-						<td className='w-7' />
+						<td className='w-16' />
 						{groups.map((group) => (
 							<th key={group.key} scope='colgroup' colSpan={group.rows.length} className='truncate px-1 pb-1 text-xs font-semibold'>
 								{group.label}
@@ -79,7 +80,7 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; 
 					</tr>
 				)}
 				<tr>
-					<td className='w-7' />
+					<td className='w-16' />
 					{rows.map((row) => (
 						<th key={row.key} scope='col' className='p-px text-2xs font-medium text-muted'>
 							<span className='flex justify-center'>{row.head}</span>
@@ -90,8 +91,8 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; 
 			<tbody>
 				{types.map((type) => (
 					<tr key={type}>
-						<th scope='row'>
-							<TypeIcon type={type} />
+						<th scope='row' className='pr-1 text-left'>
+							<TypeBadge type={type} small />
 						</th>
 						{rows.map((row) => renderCell(row, type))}
 					</tr>
@@ -107,7 +108,7 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36 }: { gen: number; 
 						{types.map((type) => (
 							<th key={type} scope='col' className='pb-1'>
 								<span className='flex justify-center'>
-									<TypeIcon type={type} />
+									<TypeBadge type={type} short />
 								</span>
 							</th>
 						))}

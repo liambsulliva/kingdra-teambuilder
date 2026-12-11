@@ -1,7 +1,7 @@
 'use client';
 
 import { PokemonIcon } from '@/components/pokemon/PokemonIcon';
-import { TypeIcon } from '@/components/ui/TypeIcon';
+import { TypeBadge } from '@/components/ui/TypeBadge';
 import { abilitiesOf, typesOf, type SidePick } from '@/lib/draft/analysis';
 import type { Team } from '@/lib/model';
 import { pts } from '../DraftBoard';
@@ -21,7 +21,7 @@ export const RosterTable = ({ team, picks }: { team: Team; picks: SidePick[] }) 
 					</div>
 					<span className='flex shrink-0 gap-1'>
 						{typesOf(team, species).map((type) => (
-							<TypeIcon key={type} type={type} />
+							<TypeBadge key={type} type={type} small />
 						))}
 					</span>
 					<span className='w-12 shrink-0 text-right text-xs tabular-nums'>{points === undefined ? 'Unlisted' : pts(points)}</span>
