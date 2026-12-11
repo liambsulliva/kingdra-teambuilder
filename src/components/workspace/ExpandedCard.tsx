@@ -39,6 +39,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 		return () => window.removeEventListener('pointerdown', close);
 	}, [tapped]);
 	const toast = useStore((s) => s.toast);
+	const draftMode = useStore((s) => s.draftMode);
 	const problems = useStore((s) => s.validation[team.id]?.byMember[member.uid] ?? NO_PROBLEMS);
 	const fields = fieldsFor(team);
 	const mobile = useIsMobile();
@@ -99,7 +100,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 		{/* a wide pane puts the moves beside the key rows and Support, under the name, filling their height */}
 		<section aria-label={`${member.name || member.species} set`} className='flex w-full max-w-[580px] flex-col [@container(min-width:600px)]:grid [@container(min-width:600px)]:max-w-none [@container(min-width:600px)]:grid-cols-[minmax(262px,max-content)_minmax(300px,1fr)] [@container(min-width:600px)]:grid-rows-[auto_auto_auto_1fr] [@container(min-width:600px)]:content-start [@container(min-width:600px)]:gap-x-2'>
 			{/* pl-2: the sprite lines up with the key row labels below. */}
-			<div className='mb-4 flex gap-4 pl-2 md:gap-6 [@container(min-width:600px)]:col-span-2 [@container(min-width:600px)]:mb-3'>
+			<div className='mb-4 flex gap-4 pl-2 md:gap-6 [@container(min-width:600px)]:col-span-2'>
 				{/* Top-aligned: the sprite's top edge lines up with the name's. */}
 				<div data-card-sprite className='flex size-[72px] shrink-0 items-start justify-center self-start md:size-[96px]'>
 					<PokemonSprite species={member.species} shiny={member.shiny} size={mobile ? 72 : 96} />
@@ -107,7 +108,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 				<div className='flex min-w-0 flex-1 flex-col gap-2.5'>
 					{/* On desktop the name and species run as far as the member actions at the top right of the panel, and only truncate before them. */}
 					<div className='flex items-end gap-2 max-md:pr-36 md:w-max md:max-w-[calc(100cqw_-_260px)]'>
-						<h2 className='truncate font-head text-[24px] font-semibold leading-7 tracking-[-0.02em] md:text-[32px] md:leading-9'>{member.name || member.species}</h2>
+						<h2 className='truncate pb-0.5 font-head text-[24px] font-semibold leading-7 tracking-[-0.02em] md:text-[32px] md:leading-9'>{member.name || member.species}</h2>
 						<span className='font-mono text-2xs text-muted'>#{species?.num ?? '?'}</span>
 						{member.name && <span className='truncate text-xs text-muted'>{member.species}</span>}
 					</div>
@@ -203,7 +204,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 						</div>
 					)}
 				</div>
-				<div className='grid grid-cols-2 gap-2 [@container(min-width:600px)]:col-start-2 [@container(min-width:600px)]:row-span-2 [@container(min-width:600px)]:row-start-2 [@container(min-width:600px)]:content-start'>
+				<div className={`grid grid-cols-2 gap-2 [@container(min-width:600px)]:col-start-2 [@container(min-width:600px)]:row-span-2 [@container(min-width:600px)]:row-start-2 ${draftMode ? '[@container(min-width:600px)]:grid-rows-2' : '[@container(min-width:600px)]:content-start'}`}>
 					{Array.from({ length: MAX_MOVES }, (_, i) => (
 						<MoveCell
 							key={i}
@@ -213,6 +214,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 							active={inspector === 'moves' && activeSlot === i}
 							flagged={!!member.moves[i] && flagOn([member.moves[i]]).length > 0}
 							onClick={() => setInspector('moves', i)}
+							isStretched={draftMode}
 						/>
 					))}
 				</div>
@@ -277,7 +279,8 @@ function EvolutionStep({ team, member, name }: { team: Team; member: PokemonSet;
 	);
 }
 
-function MoveCell({ team, slot, move, active, flagged, onClick }: { team: Team; slot: number; move: string; active: boolean; flagged: boolean; onClick: () => void }) {
+/** `isStretched`: on a wide pane the cell fills its grid row, so the grid never pushes the rows beside it apart. */
+function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = false }: { team: Team; slot: number; move: string; active: boolean; flagged: boolean; onClick: () => void; isStretched?: boolean }) {
 	const { setNodeRef, isOver, active: dragging } = useDroppable({ id: `moveslot:${slot}`, data: { kind: 'moveslot', slot } });
 	const { setNodeRef: dragRef, listeners, attributes, isDragging } = useDraggable({
 		id: `moveslot-drag:${slot}`,
@@ -298,7 +301,7 @@ function MoveCell({ team, slot, move, active, flagged, onClick }: { team: Team; 
 			{...attributes}
 			data-move-slot={slot}
 			onClick={onClick}
-			className={`drag-source flex h-14 flex-col justify-center gap-1 rounded-md px-3 text-left transition-colors [@container(min-width:600px)]:h-[66px] [@container(min-width:600px)]:px-4 ${isDragging ? 'opacity-40' : ''} ${
+			className={`drag-source flex h-14 flex-col justify-center gap-1 rounded-md px-3 text-left transition-colors ${isStretched ? '[@container(min-width:600px)]:h-auto' : '[@container(min-width:600px)]:h-[66px]'} [@container(min-width:600px)]:px-4 ${isDragging ? 'opacity-40' : ''} ${
 				over ? 'border border-dashed border-accent bg-accent-soft' : move ? (active ? 'border-[1.5px] border-accent' : 'border border-line hover:border-line-strong') : `border border-dashed ${dropping ? 'border-accent' : 'border-line-strong'} hover:bg-hover`
 			}`}
 		>
