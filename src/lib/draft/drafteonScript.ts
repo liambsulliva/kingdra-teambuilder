@@ -20,23 +20,22 @@ export const DRAFTEON_SCRIPT = `(async () => {
 	const latest = all(await get('leagues/' + id + '/seasons')).sort((a, b) => order(b) - order(a))[0];
 	if (!latest) throw new Error('This league has no season yet.');
 	const base = 'leagues/' + id + '/seasons/' + latest.ID;
-	const [season, teams, trades, formats] = await Promise.all([get(base), get(base + '/teams'), maybe(base + '/trades'), maybe('public/formats')]);
+	const [season, teams, trades, formats, whoami] = await Promise.all([get(base), get(base + '/teams'), maybe(base + '/trades'), maybe('public/formats'), maybe('whoami')]);
 	const board = season.Draftboard || {};
 	const boardId = season.DraftboardID || board.ID;
 	const pokemon = all(board.Pokemon).length ? all(board.Pokemon) : boardId ? all(await get('draftboards/' + boardId + '/pokemon')) : [];
 	const formatId = board.FormatID || season.FormatID || league.FormatID;
 	const format = all(formats).find((f) => f.ID === formatId);
-	const user = (u) => u && { Username: u.Username, Name: u.Name };
+	const myId = whoami?.User?.ID ?? whoami?.ID;
+	const mine = myId && all(teams).find((t) => t.Manager?.ID === myId);
 	const out = JSON.stringify({
 		kingdra: 'drafteon',
 		version: 1,
 		url: location.origin + '/leagues/' + id + '/draftpool',
 		league: { ID: league.ID, Name: league.Name, RulesMarkdown: league.RulesMarkdown },
 		season: { ID: season.ID, Name: season.Name, DraftBudget: season.DraftBudget, MaxTeamDraftCount: season.MaxTeamDraftCount },
-		teams: all(teams).map((x) => {
-			const t = x.Team || x;
-			return { ID: t.ID, TeamName: t.TeamName, Name: t.Name, User: user(t.User), Coach: user(t.Coach), RosterPokemonIDs: t.RosterPokemonIDs, RosterPokemon: t.RosterPokemon && all(t.RosterPokemon).map((p) => ({ PokemonID: p.PokemonID })) };
-		}),
+		teams: all(teams).map((t) => ({ ID: t.ID, TeamName: t.TeamName, Manager: { Username: t.Manager?.Username } })),
+		myTeamID: mine ? mine.ID : null,
 		trades: all(trades).map((t) => ({ PokemonID: t.PokemonID, FromDraftboardID: t.FromDraftboardID, FromTeamID: t.FromTeamID, ToTeamID: t.ToTeamID, ToDraftboardID: t.ToDraftboardID, OrderNumber: t.OrderNumber, CreatedAt: t.CreatedAt })),
 		pokemon: pokemon.map((p) => ({ ID: p.ID, Name: p.Name, Variant: p.Variant, State: p.State, Points: p.Points })),
 		format: format ? { Name: format.Name, MoveRuleset: format.MoveRuleset } : null,
@@ -47,5 +46,5 @@ export const DRAFTEON_SCRIPT = `(async () => {
 		console.log(out);
 		return console.log('Kingdra could not copy the league. Press Copy at the end of the text above, then paste it into Kingdra.');
 	}
-	console.log('Kingdra: copied ' + pokemon.length + ' Pokémon and ' + all(teams).length + ' teams. Paste them into Kingdra.');
+	console.log('Kingdra: copied ' + pokemon.length + ' Pokémon, ' + all(teams).length + ' teams and ' + (trades ? all(trades).filter((t) => t.PokemonID).length + ' picks and trades' : 'no picks, because Drafteon would not share them') + '. Paste them into Kingdra.');
 })().catch((e) => console.error('Kingdra export failed: ' + e.message));`;

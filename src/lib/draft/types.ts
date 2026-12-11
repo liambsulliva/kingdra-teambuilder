@@ -42,6 +42,8 @@ export interface League {
 	banned: string[];
 	complexBans: ComplexBan[];
 	coaches: Coach[];
+	/** The coach whose import this is, when the source says who ran it. */
+	you?: string;
 	budget: {
 		points: Found[];
 		picks: Found[];

@@ -17,7 +17,7 @@ import {
 	type Team,
 } from './model';
 import { abilitiesFor, canUseSpecies, defaultAbility, defaultLevel, formatLabel, formatsForGen, getSpecies } from './dex';
-import { acceptable, addRefusal, entriesFor, newRosterEntry, pickState, rosterSet, startDraft, teamRefusal, teamSpecies, type Suggestion } from './draft/draft';
+import { acceptable, addRefusal, entriesFor, newRosterEntry, pickState, rosterSet, startDraft, teamRefusal, teamSpecies, withCoachPicks, type Suggestion } from './draft/draft';
 import type { Draft, DraftSettings, League } from './draft/types';
 
 export type InspectorView =
@@ -165,7 +165,8 @@ interface Actions {
 
 	setDraftMode(on: boolean): void;
 	/** Starts the draft from a confirmed setup, or re-reads it against a new sheet, and enters Draft Mode. */
-	confirmDraft(league: League, settings: DraftSettings): void;
+	/** `addPicks` puts the chosen coach's picks on the roster too. */
+	confirmDraft(league: League, settings: DraftSettings, addPicks?: boolean): void;
 	/** A sync: league data replaces the old at once. The roster is left to the user. */
 	syncLeague(league: League): void;
 	setDraftSync(sync: State['draftSync']): void;
@@ -868,10 +869,11 @@ export const useStore = create<Store>()((set, get) => {
 			writeDraftMode(true);
 			enterDraft();
 		},
-		confirmDraft: (league, settings) => {
+		confirmDraft: (league, settings, addPicks = false) => {
 			const s = get();
 			const previous = s.draftMode ? { ...s.library.draft!, teams: s.library.teams, openTeamId: s.openTeamId } : s.library.draft;
-			const draft = startDraft(league, settings, previous);
+			const started = startDraft(league, settings, previous);
+			const draft = addPicks ? withCoachPicks(started) : started;
 			set({ dialog: null, draftSync: { status: 'idle' } });
 			if (s.draftMode) {
 				// A new sheet for the draft on screen: the league and format change in place.

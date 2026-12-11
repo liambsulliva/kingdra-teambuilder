@@ -15,6 +15,7 @@ import { useStore } from '@/lib/store';
 /** "A", "A and B", "A, B and C". */
 export const listOf = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
+const picks = (n: number) => `${n} ${n === 1 ? 'pick' : 'picks'}`;
 
 /** Whether the format follows the Rules tab. */
 function formatHint(league: League, format: string) {
@@ -116,6 +117,8 @@ function SetupForm() {
 	const [error, setError] = useState('');
 	const [drafteonOpen, setDrafteonOpen] = useState(false);
 	const file = useRef<HTMLInputElement>(null);
+	// on for an empty roster, and the user's call once they have picks of their own
+	const [addPicks, setAddPicks] = useState(!current?.roster.length);
 	const fresh = league !== current?.league;
 
 	const load = async (kind: 'link' | 'file' | 'drafteon', run: () => Promise<League>) => {
@@ -138,6 +141,7 @@ function SetupForm() {
 	};
 	const patch = (p: Partial<DraftSettings>) => setSettings((s) => (s ? { ...s, ...p } : s));
 	const coaches = league?.coaches ?? [];
+	const newPicks = coaches.find((c) => c.name === settings?.coach)?.picks.filter((p) => !current?.roster.some((r) => r.species === p.species)).length ?? 0;
 
 	return (
 		<div className='flex flex-col gap-5'>
@@ -210,13 +214,19 @@ function SetupForm() {
 						<Field label='Format' hint={formatHint(league, settings.format)}>
 							<Select label='Format' value={settings.format} options={[...DRAFT_MODE_FORMATS]} onChange={(format) => patch({ format })} />
 						</Field>
-						<Field label='Coach' hint={settings.coach ? "Other coaches' picks become unavailable. Your own picks on the sheet become suggestions." : 'Every Pokémon stays available, whoever has drafted it.'}>
+						<Field label='Coach' hint={settings.coach ? "Other coaches' picks become unavailable." : 'Every Pokémon stays available, whoever has drafted it.'}>
 							<Select
 								label='Coach'
 								value={settings.coach ?? ''}
-								options={[{ value: '', label: "I'm not a coach in this league" }, ...coaches.map((c) => ({ value: c.name, label: c.name }))]}
+								options={[{ value: '', label: "I'm not a coach in this league" }, ...coaches.map((c) => ({ value: c.name, label: `${c.name} (${picks(c.picks.length)})` }))]}
 								onChange={(v) => patch({ coach: v || null })}
 							/>
+							{newPicks > 0 && (
+								<label className='flex cursor-pointer items-center gap-2 text-xs'>
+									<input type='checkbox' checked={addPicks} onChange={(e) => setAddPicks(e.target.checked)} className='size-4 shrink-0 accent-accent' />
+									Add {picks(newPicks)} to my roster
+								</label>
+							)}
 						</Field>
 					</div>
 					<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
@@ -261,7 +271,7 @@ function SetupForm() {
 			<div className='flex flex-wrap items-center gap-2 pt-1'>
 				<span className='flex-1' />
 				<Button onClick={() => setDialog(null)}>Cancel</Button>
-				<Button variant='accent' icon='draft' disabled={!league || !settings || !!busy} onClick={() => league && settings && confirmDraft(league, settings)}>
+				<Button variant='accent' icon='draft' disabled={!league || !settings || !!busy} onClick={() => league && settings && confirmDraft(league, settings, addPicks && newPicks > 0)}>
 					{current ? 'Save' : 'Start drafting'}
 				</Button>
 			</div>

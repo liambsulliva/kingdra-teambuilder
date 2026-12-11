@@ -19,7 +19,7 @@ export function defaultSettings(league: League, previous?: DraftSettings): Draft
 		format: [previous?.format, league.rules.format].find(isSupported) ?? DEFAULT_FORMAT,
 		points: firstFound(league.budget.points, 100),
 		picks: firstFound(league.budget.picks, 11),
-		coach: previous?.coach && league.coaches.some((c) => c.name === previous.coach) ? previous.coach : null,
+		coach: [previous?.coach, league.you].find((name) => league.coaches.some((c) => c.name === name)) ?? null,
 	};
 }
 
@@ -195,6 +195,12 @@ export function acceptable(draft: Pick<Draft, 'league' | 'settings' | 'roster'>,
 		out.push(s);
 	}
 	return out;
+}
+
+/** The draft with its coach's picks on the roster, as far as the points go. The rest stay as suggestions. */
+export function withCoachPicks(draft: Draft): Draft {
+	const adds = allSuggestions(draft).filter((s) => s.kind === 'add');
+	return { ...draft, roster: [...draft.roster, ...acceptable(draft, adds).map((s) => newRosterEntry(s.species))] };
 }
 
 /** The draft a confirmed setup starts, or the existing one re-read against a new sheet. Picks and teams are kept. */
