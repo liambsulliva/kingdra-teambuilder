@@ -293,7 +293,7 @@ function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = fa
 			{...attributes}
 			data-move-slot={slot}
 			onClick={onClick}
-			className={`drag-source flex h-14 flex-col justify-center gap-1 rounded-md px-3 text-left transition-colors card-rows:!h-auto ${isStretched ? '[@container(min-width:600px)]:h-auto' : '[@container(min-width:600px)]:h-[4.125rem]'} [@container(min-width:600px)]:px-4 ${isDragging ? 'opacity-40' : ''} ${
+			className={`drag-source flex h-14 flex-col justify-center gap-1 squishy rounded-md px-3 text-left card-rows:!h-auto ${isStretched ? '[@container(min-width:600px)]:h-auto' : '[@container(min-width:600px)]:h-[4.125rem]'} [@container(min-width:600px)]:px-4 ${isDragging ? 'opacity-40' : ''} ${
 				over ? 'border border-dashed border-accent bg-accent-soft' : move ? (active ? 'border-[1.5px] border-accent' : 'border border-line hover:border-line-strong') : `border border-dashed ${dropping ? 'border-accent' : 'border-line-strong'} hover:bg-hover`
 			}`}
 		>

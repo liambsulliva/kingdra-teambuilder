@@ -49,7 +49,7 @@ export function SmogonSetDialog({
 								</span>
 								{details.length > 0 && (
 									<span className='text-xs text-muted'>
-										{details.join(' · ')}
+										{details.join(' - ')}
 									</span>
 								)}
 								<span className='grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs'>
