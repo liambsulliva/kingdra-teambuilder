@@ -410,15 +410,18 @@ describe('phone: editor and teams', () => {
 		setViewport({ reducedMotion: true });
 	});
 
-	it('keeps the number on the name’s line on a phone, with a long name wrapping instead of truncating', () => {
+	it('wraps a long name on a phone and keeps the number on its last line', () => {
 		const name = byLabel('Garchomp set').querySelector('h2')!;
-		expect(name.className).not.toContain('truncate');
+		// The name wraps inside its own box instead of being cut off.
+		expect(name.className).not.toMatch(/\b(truncate|whitespace-nowrap|line-clamp-\d)\b/);
 		expect(name.className).toContain('min-w-0');
+		expect(name.className).toContain('[overflow-wrap:anywhere]');
 		const number = [...name.parentElement!.querySelectorAll('span')].find((s) => s.textContent!.startsWith('#'))!;
+		// The number shares the name's row, never wraps under it, and is bottom-aligned, so it sits on the name's last line.
 		expect(number.parentElement).toBe(name.parentElement);
 		expect(name.parentElement!.className).not.toContain('flex-wrap');
-		// The number and species sit on the name's bottom edge: bottom-aligned, with no padding lifting them.
 		expect(name.parentElement!.className).toContain('items-end');
+		expect(number.className).toContain('shrink-0');
 		expect(number.className).not.toContain('pb-1');
 	});
 
