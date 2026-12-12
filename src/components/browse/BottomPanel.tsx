@@ -121,6 +121,14 @@ export function emptyMessage(search: string, support: string, gen: number) {
 	return 'Nothing in this tier yet.';
 }
 
+// On a tablet a select is as wide as the option it shows, not its longest one.
+const SIZE_TO_PICK = 'merged:[&>select]:[field-sizing:content]';
+// The widths below which a tablet's tier or generation tabs no longer fit beside the other filters.
+const TABS_HIDDEN = 'merged:max-[799px]:hidden';
+const TABS_AS_SELECT = 'merged:max-[799px]:inline-flex';
+const TABS_HIDDEN_CASUAL = 'merged:max-[999px]:hidden';
+const TABS_AS_SELECT_CASUAL = 'merged:max-[999px]:inline-flex';
+
 /** Placeholder for the carousel search; the field cuts it short with an ellipsis where it is narrow. */
 export const SEARCH_PLACEHOLDER = 'Search by name, role, type, or move.';
 
@@ -142,15 +150,22 @@ function CandidateBody({
 		<>
 			<CardSprite species={species} />
 			<span className='flex min-w-0 flex-col gap-1'>
-				<span className='break-words text-base font-semibold leading-[18px]'>{species}</span>
+				<span className='break-words text-base font-semibold leading-[18px]'>
+					{species}
+				</span>
 				<span className='flex gap-1'>
 					{types.map((t) => (
 						<TypeBadge key={t} type={t} />
 					))}
 				</span>
 				{!casual && (
-					<span title={roles?.join(', ')} className='whitespace-nowrap text-xs text-muted'>
-						{roles?.length ? `${roles[0]}${roles.length > 1 ? ` +${roles.length - 1}` : ''}` : 'No Smogon sets'}
+					<span
+						title={roles?.join(', ')}
+						className='whitespace-nowrap text-xs text-muted'
+					>
+						{roles?.length
+							? `${roles[0]}${roles.length > 1 ? ` +${roles.length - 1}` : ''}`
+							: 'No Smogon sets'}
 					</span>
 				)}
 			</span>
@@ -165,7 +180,7 @@ export function CandidateOverlay({ species }: { species: string }) {
 	const types = getSpecies(team, species)?.types ?? [];
 	return (
 		<div
-			className={`${cardLook} w-[180px] merged:w-[250px] -rotate-3 border-dashed border-line-strong opacity-[0.33]`}
+			className={`${cardLook} w-[180px] -rotate-3 border-dashed border-line-strong opacity-[0.33] merged:w-[250px]`}
 		>
 			<CandidateBody
 				species={species}
@@ -241,16 +256,25 @@ export function BottomPanel() {
 	const limit = paged.key === pageKey ? paged.limit : 60;
 	const casual = team.mode === 'casual';
 	const tabs = tierTabs(team);
+	const pickTab = (t: string) =>
+		setCarousel({
+			carouselTab: t,
+			carouselSearch: '',
+			...(casual ? { carouselGen: null } : {}),
+		});
 
 	return (
 		<section
 			aria-label='Suggestions'
 			className='flex shrink-0 flex-col border-t border-line'
 		>
-			{/* Search narrows and truncates its placeholder before the row wraps onto a second line. */}
-			<div className='flex min-h-[52px] shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-6 py-2.5 merged:gap-y-1.5 merged:py-1.5'>
-				<h2 className='text-md font-semibold'>Suggestions</h2>
+			{/* Search narrows and truncates its placeholder before the row wraps onto a second line. On a tablet the row stays on one line, and the tabs turn into a select where they would not fit. */}
+			<div className='flex min-h-[52px] shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-6 py-2.5 merged:flex-nowrap merged:gap-x-3'>
+				<h2 className='shrink-0 text-md font-semibold merged:text-base'>
+					Suggestions
+				</h2>
 				<Select
+					className='shrink-0'
 					label='Generation'
 					value={String(gen ?? team.gen)}
 					options={Array.from({ length: 9 }, (_, i) => 9 - i).map((g) => ({
@@ -275,30 +299,32 @@ export function BottomPanel() {
 							});
 					}}
 				/>
+				<Select
+					className={`hidden ${casual ? TABS_AS_SELECT_CASUAL : TABS_AS_SELECT}`}
+					label={casual ? 'Generation to browse' : 'Tier'}
+					value={tab}
+					options={tabs.map((t) => ({ value: t, label: t }))}
+					onChange={pickTab}
+				/>
 				<div
 					role='tablist'
 					aria-label={casual ? 'Generations' : 'Tiers'}
-					className='scrollbar-none flex gap-4 overflow-x-auto'
+					className={`scrollbar-none flex gap-4 overflow-x-auto merged:gap-3 ${casual ? TABS_HIDDEN_CASUAL : TABS_HIDDEN}`}
 				>
 					{tabs.map((t) => (
 						<Tab
 							key={t}
 							selected={!search && tab === t}
-							onClick={() =>
-								setCarousel({
-									carouselTab: t,
-									carouselSearch: '',
-									...(casual ? { carouselGen: null } : {}),
-								})
-							}
+							onClick={() => pickTab(t)}
 						>
 							{t}
 						</Tab>
 					))}
 				</div>
-				<div className='flex gap-4'>
+				<div className='flex shrink-0 gap-4 merged:gap-3'>
 					{!casual && (
 						<Select
+							className={SIZE_TO_PICK}
 							label='Role'
 							value={role}
 							options={ROLE_OPTIONS}
@@ -306,13 +332,14 @@ export function BottomPanel() {
 						/>
 					)}
 					<Select
+						className={SIZE_TO_PICK}
 						label='Support'
 						value={support}
 						options={SUPPORT_OPTIONS}
 						onChange={(v) => setCarousel({ carouselSupport: v })}
 					/>
 				</div>
-				<div className='flex min-w-[15rem] flex-1 justify-end gap-4'>
+				<div className='flex min-w-[15rem] flex-1 justify-end gap-4 merged:min-w-min merged:gap-2'>
 					<button
 						type='button'
 						aria-expanded={boxOpen}
@@ -320,10 +347,10 @@ export function BottomPanel() {
 						className={`squishy inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-base font-medium ${boxOpen ? 'bg-accent-soft text-accent' : 'hover:bg-hover'}`}
 					>
 						<Icon name='box' />
-						Box
+						<span className='merged:sr-only'>Box</span>
 					</button>
 					<SearchField
-						className='min-w-0 max-w-[22rem] flex-1'
+						className='min-w-0 max-w-[22rem] flex-1 merged:min-w-[6rem]'
 						placeholder={SEARCH_PLACEHOLDER}
 						value={search}
 						// Start the move index while the first letters are typed, so move matches are ready sooner.
@@ -350,7 +377,7 @@ export function BottomPanel() {
 						)
 							setPaged({ key: pageKey, limit: limit + 60 });
 					}}
-					className='scrollbar-none flex h-[183px] shrink-0 gap-3 overflow-x-auto merged:h-[118px] px-6 pb-4 [mask-image:linear-gradient(to_right,black_calc(100%-96px),transparent)]'
+					className='scrollbar-none flex h-[183px] shrink-0 gap-3 overflow-x-auto px-6 pb-4 [mask-image:linear-gradient(to_right,black_calc(100%-96px),transparent)] merged:h-[118px]'
 				>
 					{list.slice(0, limit).map((s, i) => (
 						<div
