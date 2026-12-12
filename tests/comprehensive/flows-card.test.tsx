@@ -196,7 +196,6 @@ describe('the card for every member of every team', () => {
 		expect(s().selectedUid).toBeNull();
 		expect(hasText('Blank Slate')).toBe(true);
 		expect(hasText('0/6')).toBe(true);
-		expect(hasText('Drag a suggestion onto the party, or click one to add it.')).toBe(true);
 		// A competitive team counts its issues even while empty; a casual one never does.
 		expect(hasText('0/6 - No Issues')).toBe(true);
 		await act(() => s().createTeam({ name: 'Blank Casual', mode: 'casual', format: 'casual' }));

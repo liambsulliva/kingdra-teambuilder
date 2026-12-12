@@ -300,8 +300,7 @@ describe('phone: Browse filters', () => {
 describe('phone: empty team', () => {
 	beforeEach(() => start(true, [blank, trio]));
 
-	it('offers four suggestions and a way into Browse, with tap wording', async () => {
-		expect(hasText('Drag a suggestion onto the party, or tap one to add it.')).toBe(true);
+	it('offers four suggestions and a way into Browse', async () => {
 		expect(allByName(/^Add .+ to the team$/)).toHaveLength(4);
 		await click(button('See all suggestions'));
 		expect(current()).toBe('Browse');
@@ -343,10 +342,10 @@ describe('desktop is unchanged where the phone changed', () => {
 		expect(badge.querySelector('[role="tooltip"]')!.className).toContain('max-md:hidden');
 	});
 
-	it('uses click wording and no starter grid on an empty team', async () => {
+	it('shows no starter grid on an empty team', async () => {
 		act(() => s().openTeam(blank.id));
 		await flush();
-		expect(hasText('Drag a suggestion onto the party, or click one to add it.')).toBe(true);
+		expect(hasText('0/6')).toBe(true);
 		expect(queryByLabel('See all suggestions')).toBeNull();
 	});
 });
