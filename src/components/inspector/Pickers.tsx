@@ -134,16 +134,16 @@ export function TeraView({ team, member }: { team: Team; member: PokemonSet }) {
 	return (
 		<div className='flex flex-col gap-3'>
 			<Heading title='Tera type' />
-			<div className='flex flex-wrap gap-2'>
+			<div className='flex flex-wrap gap-3'>
 				{types.map((t) => (
 					<button
 						key={t}
 						type='button'
 						onClick={() => apply('tera', { teraType: t }, true)}
-						className={`squishy rounded p-0.5 ${member.teraType === t ? 'ring-[1.5px] ring-accent' : ''}`}
+						className={`squishy rounded ${member.teraType === t ? 'shadow-[0_0_0_2px_rgb(var(--accent)/0.35),0_0_8px_2px_rgb(var(--accent)/0.3)]' : ''}`}
 						aria-pressed={member.teraType === t}
 					>
-						<TypeBadge type={t} />
+						<TypeBadge type={t} isStatic />
 					</button>
 				))}
 			</div>

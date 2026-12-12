@@ -319,6 +319,17 @@ describe('pickers', () => {
 		expect(member().teraType).toBe('Fairy');
 	});
 
+	it('sets the Tera type from a click on the badge itself, not the type tab', async () => {
+		await putOnCard(ou, 0);
+		await view('Tera');
+		const option = button('Water', inspector());
+		expect(option.querySelector('[data-type-badge]')).toBeNull();
+		await click(option.firstElementChild!);
+		expect(member().teraType).toBe('Water');
+		expect(s().typeTab).toBeNull();
+		expect(option.getAttribute('aria-pressed')).toBe('true');
+	});
+
 	it('sets the level by typing or with the presets', async () => {
 		await putOnCard(ou, 0);
 		await view('Level');
