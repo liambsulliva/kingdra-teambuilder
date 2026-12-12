@@ -97,8 +97,8 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 
 	return (
 		<div className='relative w-full [container-type:inline-size]'>
-		{/* a wide pane puts the moves beside the key rows and Support, under the name, filling their height, and a `card-rows` window stacks them there in one shrinking column, its bottom level with Support */}
-		<section aria-label={`${member.name || member.species} set`} className='flex w-full max-w-[580px] flex-col [@container(min-width:600px)]:grid [@container(min-width:600px)]:max-w-none [@container(min-width:600px)]:grid-cols-[minmax(262px,max-content)_minmax(300px,1fr)] [@container(min-width:600px)]:grid-rows-[auto_auto_auto_1fr] [@container(min-width:600px)]:content-start [@container(min-width:600px)]:gap-x-2 card-rows:grid card-rows:max-w-none card-rows:!grid-cols-[minmax(0,262px)_minmax(120px,1fr)] card-rows:grid-rows-[auto_auto_auto_1fr] card-rows:content-start card-rows:gap-x-2'>
+		{/* a wide pane puts the moves beside the key rows and Support, under the name, filling their height, and a `card-rows` window stacks them there in one shrinking column, its bottom level with Support, and any height the moves add spreads the key rows so Tera stays on Moves */}
+		<section aria-label={`${member.name || member.species} set`} className='flex w-full max-w-[580px] flex-col [@container(min-width:600px)]:grid [@container(min-width:600px)]:max-w-none [@container(min-width:600px)]:grid-cols-[minmax(262px,max-content)_minmax(300px,1fr)] [@container(min-width:600px)]:grid-rows-[auto_auto_auto_1fr] [@container(min-width:600px)]:content-start [@container(min-width:600px)]:gap-x-2 card-rows:grid card-rows:max-w-none card-rows:!grid-cols-[minmax(0,262px)_minmax(120px,1fr)] card-rows:!grid-rows-[auto_1fr_auto] card-rows:content-start card-rows:gap-x-2'>
 			{/* pl-2: the sprite lines up with the key row labels below. */}
 			<div className={`flex gap-4 pl-2 md:gap-6 [@container(min-width:600px)]:col-span-2 card-rows:col-span-2 ${draftMode ? 'mb-4' : 'mb-6'}`}>
 				{/* Top-aligned: the sprite's top edge lines up with the name's. */}
@@ -106,11 +106,11 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 					<PokemonSprite species={member.species} shiny={member.shiny} size={mobile ? 72 : 96} />
 				</div>
 				<div className='flex min-w-0 flex-1 flex-col gap-2.5'>
-					{/* On desktop the name and species run as far as the member actions at the top right of the panel, and only truncate before them. */}
-					<div className='flex items-end gap-2 max-md:pr-36 md:w-max md:max-w-[calc(100cqw_-_260px)]'>
-						<h2 className='truncate pb-0.5 font-head text-[24px] font-semibold leading-7 tracking-[-0.02em] md:text-[32px] md:leading-9'>{member.name || member.species}</h2>
+					{/* On desktop the name and species run as far as the member actions at the top right of the panel, and wrap before them. */}
+					<div className='flex flex-wrap items-end gap-x-2 max-md:pr-36 md:w-max md:max-w-[calc(100cqw_-_260px)]'>
+						<h2 className='min-w-0 pb-0.5 [overflow-wrap:anywhere] font-head text-[24px] font-semibold leading-7 tracking-[-0.02em] md:text-[32px] md:leading-9'>{member.name || member.species}</h2>
 						<span className='font-mono text-2xs text-muted'>#{species?.num ?? '?'}</span>
-						{member.name && <span className='truncate text-xs text-muted'>{member.species}</span>}
+						{member.name && <span className='text-xs text-muted'>{member.species}</span>}
 					</div>
 					<div className='flex items-center gap-1'>
 						{(species?.types ?? []).map((t) => (
@@ -129,7 +129,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 			</div>
 
 			{rows.length > 0 && (
-				<div className='flex flex-col'>
+				<div className='flex flex-col card-rows:justify-between'>
 					{rows.map((r) => {
 						const active = inspector === r.view;
 						return (
@@ -165,7 +165,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 
 			{/* a wide pane keeps the Moves label, Load and Support under the details on the left, and the move cells on the right */}
 			<div className='flex flex-col gap-2 [@container(min-width:600px)]:contents card-rows:contents'>
-				<div className='flex flex-col [@container(min-width:600px)]:col-start-1 card-rows:col-start-1 card-rows:self-end'>
+				<div className='flex flex-col [@container(min-width:600px)]:col-start-1 card-rows:col-start-1'>
 					{/* The set buttons follow the Load button inline and wrap back to the left edge. */}
 					<div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-2 min-h-7'>
 						<span className='text-xs text-muted'>Moves</span>
