@@ -188,7 +188,9 @@ describe('suggestions carousel', () => {
 		mockApi({ '/api/roles': () => ({ roles: { [breaker]: ['Hazard Removal', 'Wallbreaker'], [wall]: ['Wall'] } }) });
 		act(() => s().addTeams([sinnoh]));
 		await settle();
-		await waitFor(() => expect(hasText('Hazard Removal/Wallbreaker', panel())).toBe(true));
+		// The card shows the first role and a count so the line never truncates, with every role in its title.
+		await waitFor(() => expect(hasText('Hazard Removal +1', panel())).toBe(true));
+		expect(panel().querySelector('[title="Hazard Removal, Wallbreaker"]')).not.toBeNull();
 		await settle();
 		expect(cards().slice(0, 2).sort()).toEqual([wall, breaker].sort());
 		expect(hasText('No Smogon sets', panel())).toBe(true);
