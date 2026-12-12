@@ -48,7 +48,7 @@ const MoveRow = memo(function MoveRow({
 			} ${isDragging ? 'opacity-40' : ''}`}
 		>
 			<span className='w-16 shrink-0'>
-				<TypeBadge type={move.type} />
+				<TypeBadge type={move.type} isStatic />
 			</span>
 			<span
 				className={`min-w-0 flex-1 truncate text-base font-medium ${state === 'current' ? 'text-accent' : state === 'used' ? 'text-muted' : ''}`}
