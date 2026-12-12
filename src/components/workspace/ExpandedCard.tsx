@@ -300,14 +300,13 @@ function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = fa
 			<span className='sr-only'>{move ? `Move ${slot + 1}: ` : `Move ${slot + 1}: empty. `}</span>
 			{move ? (
 				<>
-					<span className='flex min-w-0 items-center gap-1.5 text-base font-medium'>
+					<span className='flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-base font-medium card-rows:flex-nowrap'>
 						<span className='truncate'>{move}</span>
 						{flagged && <Icon name='warning' className='text-danger' />}
+						{/* the badge sits left of the name as in the games, order-first keeps the name first for screen readers, and a name too long for the line drops under it */}
+						{data && <span className='order-first flex'><TypeBadge type={data.type} /></span>}
 					</span>
-					<span className='flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted card-rows:shrink-0 card-rows:flex-nowrap'>
-						{data && <TypeBadge type={data.type} />}
-						<span className='whitespace-nowrap'>{data ? `${data.category}${data.basePower ? ` - ${data.basePower}` : ''}` : 'Unknown move'}</span>
-					</span>
+					<span className='whitespace-nowrap text-xs text-muted card-rows:shrink-0'>{data ? `${data.category}${data.basePower ? ` - ${data.basePower}` : ''}` : 'Unknown move'}</span>
 					<span className='sr-only'>. Change</span>
 				</>
 			) : (

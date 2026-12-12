@@ -122,6 +122,18 @@ describe('the card for every member of every team', () => {
 		expect(s()).toMatchObject({ inspector: 'moves', typeTab: null });
 	});
 
+	it('shows a move cell badge on the name line, ahead of the name', async () => {
+		const t = lib.teams.find((x) => x.mode === 'competitive' && x.members.some((y) => y.moves.some(Boolean)))!;
+		const m = t.members.find((x) => x.moves.some(Boolean))!;
+		await putOnCard(t, m);
+		const badge = document.querySelector<HTMLElement>('[data-move-slot] [data-type-badge]')!;
+		const slot = badge.closest<HTMLElement>('[data-move-slot]')!;
+		const nameLine = badge.parentElement!.parentElement!;
+		expect(badge.parentElement!.className).toContain('order-first');
+		expect(nameLine.textContent).toContain(m.moves[Number(slot.dataset.moveSlot)]);
+		expect(nameLine.nextElementSibling!.querySelector('[data-type-badge]')).toBeNull();
+	});
+
 	it('toggles shiny where the generation has it', async () => {
 		const t = lib.teams[0];
 		const m = t.members[0];
