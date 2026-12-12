@@ -197,7 +197,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 						</div>
 					)}
 				</div>
-				<div className={`grid grid-cols-2 gap-2 card-rows:col-start-2 card-rows:row-span-2 card-rows:row-start-2 card-rows:!grid-cols-1 card-rows:!grid-rows-[repeat(4,1fr)] card-rows:!gap-1.5 [@container(min-width:620px)]:col-start-2 [@container(min-width:620px)]:row-span-2 [@container(min-width:620px)]:row-start-2 ${draftMode ? '[@container(min-width:620px)]:grid-rows-2' : '[@container(min-width:620px)]:content-start'}`}>
+				<div className={`grid grid-cols-2 [@container(max-width:459px)]:grid-cols-1 gap-2 card-rows:col-start-2 card-rows:row-span-2 card-rows:row-start-2 card-rows:!grid-cols-1 card-rows:!grid-rows-[repeat(4,1fr)] card-rows:!gap-1.5 [@container(min-width:620px)]:col-start-2 [@container(min-width:620px)]:row-span-2 [@container(min-width:620px)]:row-start-2 ${draftMode ? '[@container(min-width:620px)]:grid-rows-2' : '[@container(min-width:620px)]:content-start'}`}>
 					{Array.from({ length: MAX_MOVES }, (_, i) => (
 						<MoveCell
 							key={i}
@@ -300,11 +300,11 @@ function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = fa
 			<span className='sr-only'>{move ? `Move ${slot + 1}: ` : `Move ${slot + 1}: empty. `}</span>
 			{move ? (
 				<>
-					<span className='flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-base font-medium card-rows:flex-nowrap'>
-						<span className='truncate'>{move}</span>
-						{flagged && <Icon name='warning' className='text-danger' />}
-						{/* the badge sits left of the name as in the games, order-first keeps the name first for screen readers, and a name too long for the line drops under it */}
-						{data && <span className='order-first flex'><TypeBadge type={data.type} /></span>}
+					<span className='flex min-w-0 items-center gap-x-1.5 text-base font-medium'>
+						<span className='whitespace-nowrap'>{move}</span>
+						{flagged && <Icon name='warning' className='shrink-0 text-danger' />}
+						{/* the badge sits left of the name as in the games, order-first keeps the name first for screen readers, and the name never wraps, a card too narrow for two such lines side by side stacks its moves */}
+						{data && <span className='order-first flex shrink-0'><TypeBadge type={data.type} /></span>}
 					</span>
 					<span className='whitespace-nowrap text-xs text-muted card-rows:shrink-0'>{data ? `${data.category}${data.basePower ? ` - ${data.basePower}` : ''}` : 'Unknown move'}</span>
 					<span className='sr-only'>. Change</span>
