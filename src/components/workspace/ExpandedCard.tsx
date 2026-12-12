@@ -105,11 +105,11 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 					<PokemonSprite species={member.species} shiny={member.shiny} size={mobile ? 72 : 96} />
 				</div>
 				<div className='flex min-w-0 flex-1 flex-col gap-2.5'>
-					{/* On desktop the name and species run as far as the member actions at the top right of the panel, and wrap before them. */}
-					<div className='flex flex-wrap items-end gap-x-2 [@container(min-width:400px)]:max-md:pr-[126px] [@container(min-width:400px)]:md:w-max [@container(min-width:400px)]:md:max-w-[calc(100cqw_-_243px)]'>
+					{/* The name, number and species share one line, and a long name wraps inside it instead of being cut off. */}
+					<div className='flex items-end gap-x-2 [@container(min-width:400px)]:max-md:pr-[126px] [@container(min-width:400px)]:md:w-max [@container(min-width:400px)]:md:max-w-[calc(100cqw_-_243px)]'>
 						<h2 className='min-w-0 pb-0.5 [overflow-wrap:anywhere] font-head text-[24px] font-semibold leading-7 tracking-[-0.02em] md:text-[32px] md:leading-9 [@container(min-width:400px)_and_(max-width:479px)]:md:text-[24px] [@container(min-width:400px)_and_(max-width:479px)]:md:leading-7'>{member.name || member.species}</h2>
-						<span className='font-mono text-2xs text-muted'>#{species?.num ?? '?'}</span>
-						{member.name && <span className='text-xs text-muted'>{member.species}</span>}
+						<span className='shrink-0 font-mono text-2xs text-muted'>#{species?.num ?? '?'}</span>
+						{member.name && <span className='shrink-0 text-xs text-muted'>{member.species}</span>}
 					</div>
 					<div className='flex items-center gap-1'>
 						{(species?.types ?? []).map((t) => (

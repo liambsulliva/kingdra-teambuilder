@@ -410,10 +410,10 @@ describe('phone: editor and teams', () => {
 		setViewport({ reducedMotion: true });
 	});
 
-	it('keeps the number on the name’s line on a phone, with the name truncating', () => {
+	it('keeps the number on the name’s line on a phone, with a long name wrapping instead of truncating', () => {
 		const name = byLabel('Garchomp set').querySelector('h2')!;
-		expect(name.className).toContain('truncate');
-		expect(name.className).not.toContain('break-words');
+		expect(name.className).not.toContain('truncate');
+		expect(name.className).toContain('min-w-0');
 		const number = [...name.parentElement!.querySelectorAll('span')].find((s) => s.textContent!.startsWith('#'))!;
 		expect(number.parentElement).toBe(name.parentElement);
 		expect(name.parentElement!.className).not.toContain('flex-wrap');
