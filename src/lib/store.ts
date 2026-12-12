@@ -36,6 +36,9 @@ export type InspectorView =
 	| 'pokedex'
 	| 'locations';
 
+/** The team analysis tabs outside Draft Mode. */
+export type AnalysisView = 'types' | 'coverage' | 'stats' | 'moves' | 'legality';
+
 /** Draft Mode's team tabs: Pokémon is the card and side panel, the rest are team-wide views. */
 export type DraftView = 'pokemon' | 'roster' | 'types' | 'stats' | 'moves' | 'legality' | 'compare' | 'sync';
 
@@ -69,6 +72,9 @@ interface State {
 	inspector: InspectorView;
 	/** Tablet width: the workspace is merged into the right panel as its first tab. */
 	merged: boolean;
+	/** The team analysis stands in for the card. */
+	teamAnalysis: boolean;
+	analysisView: AnalysisView;
 	/** Card art style, saved per viewer. */
 	spriteSet: SpriteSet;
 	/** The team list as rows or as cards, saved per viewer. */
@@ -155,6 +161,8 @@ interface Actions {
 	pickMove(move: string): void;
 
 	setInspector(view: InspectorView, slot?: number | null): void;
+	showTeamAnalysis(on: boolean): void;
+	setAnalysisView(view: AnalysisView): void;
 	chose(): void;
 	setMatchupType(type: string | null): void;
 	setCarousel(patch: Partial<Pick<State, 'carouselTab' | 'carouselRole' | 'carouselSupport' | 'carouselSearch' | 'carouselGen'>>): void;
@@ -346,6 +354,7 @@ export const useStore = create<Store>()((set, get) => {
 			draftMode: true,
 			library: { ...s.library, teams: draft.teams },
 			draftView: 'pokemon',
+			teamAnalysis: false,
 			draftSide: ROSTER_SIDE,
 			draftVersus: null,
 			openTeamId: team.id,
@@ -371,6 +380,7 @@ export const useStore = create<Store>()((set, get) => {
 		set({
 			draftMode: false,
 			stock: null,
+			teamAnalysis: false,
 			library,
 			openTeamId: team.id,
 			selectedUid: pickFor(team, s.lastSelected),
@@ -407,6 +417,8 @@ export const useStore = create<Store>()((set, get) => {
 		selectedUid: null,
 		inspector: 'team',
 		merged: false,
+		teamAnalysis: false,
+		analysisView: 'types',
 		spriteSet: readSpriteSet(),
 		teamView: readTeamView(),
 		fancyMotion: readFancyMotion(),
@@ -514,6 +526,7 @@ export const useStore = create<Store>()((set, get) => {
 					selectedUid: pickFor(team, s.lastSelected),
 					inspector: restView(s),
 					draftView: 'pokemon',
+					teamAnalysis: false,
 					activeMoveSlot: null,
 					carouselTab: tab,
 					carouselRole: 'All roles',
@@ -593,6 +606,7 @@ export const useStore = create<Store>()((set, get) => {
 				selectedUid: memberUid,
 				activeMoveSlot: null,
 				draftView: 'pokemon',
+				teamAnalysis: false,
 				inspector: s.merged ? 'card' : memberUid
 					? openTeam().mode === 'casual'
 						? 'pokedex'
@@ -764,6 +778,9 @@ export const useStore = create<Store>()((set, get) => {
 		},
 
 		setInspector: (view, slot = null) => set({ inspector: view, activeMoveSlot: view === 'moves' ? slot : null }),
+		// merged, the analysis sits on the card tab, so that tab comes forward
+		showTeamAnalysis: (teamAnalysis) => set((s) => ({ teamAnalysis, inspector: teamAnalysis && s.merged ? 'card' : s.inspector })),
+		setAnalysisView: (analysisView) => set({ analysisView }),
 		chose: () => set((s) => ({ chosen: s.chosen + 1 })),
 		setMatchupType: (matchupType) => set({ matchupType, inspector: 'matchups' }),
 		setCarousel: (patch) => set(patch),

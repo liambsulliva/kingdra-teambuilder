@@ -8,6 +8,8 @@ import { useOpenTeam, useSelectedMember, useStore } from '@/lib/store';
 import { ExpandedCard } from './ExpandedCard';
 import { PartyRow } from './PartyRow';
 import { DraftAnalysis, TeamTabs } from '@/components/draft/DraftAnalysis';
+import { TeamAnalysis } from '@/components/inspector/TeamAnalysis';
+import { IconButton } from '@/components/ui/IconButton';
 import { useIsMobile } from '@/lib/hooks';
 
 /** `empty` adds to the empty state (mobile: starter suggestions). */
@@ -18,9 +20,11 @@ export function Workspace({ empty }: { empty?: React.ReactNode } = {}) {
 	const draftMode = useStore((s) => s.draftMode);
 	const draftView = useStore((s) => s.draftView);
 	const mobile = useIsMobile();
+	const isAnalysis = useStore((s) => s.teamAnalysis && !s.draftMode) && team.members.length > 0;
+	const showTeamAnalysis = useStore((s) => s.showTeamAnalysis);
 	const teamView = draftMode && draftView !== 'pokemon' ? draftView : null;
 	// A Pokémon dropped anywhere on the card goes onto the card: see DragLayer. A team view has no card to drop on.
-	const { setNodeRef, isOver, active } = useDroppable({ id: 'card', data: { kind: 'card' }, disabled: !!teamView });
+	const { setNodeRef, isOver, active } = useDroppable({ id: 'card', data: { kind: 'card' }, disabled: !!teamView || isAnalysis });
 	const pokemonOver = isOver && !!active && active.data.current?.kind !== 'move' && accepts(active.data.current as DragData, { kind: 'card' });
 
 	return (
@@ -33,6 +37,8 @@ export function Workspace({ empty }: { empty?: React.ReactNode } = {}) {
 			>
 				{teamView ? (
 					<DraftAnalysis view={teamView} />
+				) : isAnalysis ? (
+					<TeamAnalysis team={team} />
 				) : member ? (
 					<ExpandedCard key={member.uid} team={team} member={member} />
 				) : (
@@ -40,7 +46,17 @@ export function Workspace({ empty }: { empty?: React.ReactNode } = {}) {
 				)}
 			</div>
 			{/* While the Box is open the party rides on the drawer instead. */}
-			<div className='pt-6'>{boxOpen ? <div className='h-14' /> : <PartyRow />}</div>
+			<div className='pt-6'>
+				{boxOpen ? (
+					<div className='h-14' />
+				) : (
+					<div className='flex items-start gap-3'>
+						<PartyRow />
+						{/* Draft Mode has its own team tabs */}
+						{!draftMode && team.members.length > 0 && <IconButton icon='team' label='Team analysis' selected={isAnalysis} onClick={() => showTeamAnalysis(!isAnalysis)} />}
+					</div>
+				)}
+			</div>
 		</div>
 	);
 }

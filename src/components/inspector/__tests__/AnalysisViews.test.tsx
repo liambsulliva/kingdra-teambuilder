@@ -45,7 +45,6 @@ describe('ability-aware matchups stay in Draft Mode', () => {
 		expect(section('Immune')?.textContent ?? '').not.toContain('Ground');
 		render(<TeamCoverage team={team} />, false);
 		expect(weakToGround()).toBe('Ground1');
-		expect(container.textContent).toContain('Members weak, after immunities');
 	});
 
 	it('shows it immune to Ground in Draft Mode', () => {
@@ -54,8 +53,5 @@ describe('ability-aware matchups stay in Draft Mode', () => {
 		expect(section('Weak ×2')?.textContent ?? '').not.toContain('Ground');
 		render(<TeamCoverage team={team} />, true);
 		expect(weakToGround()).toBe('Ground0');
-		expect(container.textContent).toContain(
-			'Members weak, after abilities and immunities'
-		);
 	});
 });

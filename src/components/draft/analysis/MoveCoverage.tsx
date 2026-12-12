@@ -18,7 +18,7 @@ export const MoveCoverage = ({ team, picks, versus }: { team: Team; picks: SideP
 					<h3 className='text-xs font-semibold text-muted'>{name}</h3>
 					<ul aria-label={name}>
 						{moves.map((move) => (
-							<li key={move} className='flex min-h-7 items-center gap-2 border-b border-line'>
+							<li key={move} className='flex min-h-[25px] items-center gap-2 border-b border-line'>
 								{versus && <PickIcons picks={learnersOf(learners, picks, move)} isEnd />}
 								<span className={`w-[92px] shrink-0 text-sm font-medium ${versus ? 'text-center' : ''}`}>{move}</span>
 								<PickIcons picks={learnersOf(learners, versus ?? picks, move)} />

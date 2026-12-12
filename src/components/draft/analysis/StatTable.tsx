@@ -46,7 +46,8 @@ export const StatTable = ({ team, picks }: { team: Team; picks: SidePick[] }) =>
 						<th scope='row' className='h-7 text-left'>
 							<span className='flex items-center gap-1.5' title={pick.species}>
 								<PokemonIcon species={pick.species} size={24} />
-								<span className='truncate font-semibold'>{pick.species}</span>
+								{/* a phone leaves room for the icon only, which names the species on hover */}
+								<span className='truncate font-semibold max-[400px]:sr-only'>{pick.species}</span>
 							</span>
 						</th>
 						{STAT_KEYS.map((stat) => (

@@ -41,6 +41,15 @@ export const playedAs = (member: Pick<PokemonSet, 'species' | 'item'>) => {
 	return stones?.[member.species] ?? member.species;
 };
 
+//* returns a battle team's members as picks, each played as its Mega and with its set ability
+export const memberPicks = (team: Pick<Team, 'members'>, points: (species: string) => number | undefined = () => undefined): SidePick[] =>
+	team.members.map((member) => {
+		const species = playedAs(member);
+		// a Mega has its own ability, not the one set on its base form
+		const ability = species === member.species && member.ability ? member.ability : undefined;
+		return { key: member.uid, species, points: points(species) ?? points(member.species), ability };
+	});
+
 export const sidesOf = (draft: Pick<Draft, 'league' | 'settings' | 'roster'>, teams: Team[]): Side[] => {
 	const { league, settings, roster } = draft;
 	const points = (species: string) => priceOf(league, species)?.points;
@@ -69,12 +78,7 @@ export const sidesOf = (draft: Pick<Draft, 'league' | 'settings' | 'roster'>, te
 				id: `team:${team.id}`,
 				name: team.name,
 				group: 'Battle teams',
-				picks: team.members.map((member) => {
-					const species = playedAs(member);
-					// a Mega has its own ability, not the one set on its base form
-					const ability = species === member.species && member.ability ? member.ability : undefined;
-					return { key: member.uid, species, points: points(species) ?? points(member.species), ability };
-				}),
+				picks: memberPicks(team, points),
 			})),
 	];
 };

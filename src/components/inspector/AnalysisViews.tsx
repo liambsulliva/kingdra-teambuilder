@@ -83,13 +83,13 @@ export function TeamCoverage({ team }: { team: Team }) {
 				).length,
 			] as [string, number]
 	);
-	if (!members.length) return <p className='text-base text-muted'>Add Pokémon to see the team&apos;s weaknesses and coverage.</p>;
+	if (!members.length) return <p className='text-base text-muted'>No Pokémon yet</p>;
 	return (
 		<>
-			<Section title='Weak to' sub={isDraft ? 'Members weak, after abilities and immunities' : 'Members weak, after immunities'}>
+			<Section title='Weak to'>
 				<TypeCountGrid counts={weak} bad={(n) => n >= 3} />
 			</Section>
-			<Section title='Hits super effectively' sub='Members with a damaging move'>
+			<Section title='Hits super effectively'>
 				<TypeCountGrid counts={hits} bad={(n) => n === 0} />
 			</Section>
 		</>
@@ -129,16 +129,6 @@ export function Legality({ team }: { team: Team }) {
 				))}
 			</ul>
 		</Section>
-	);
-}
-
-export function TeamView({ team }: { team: Team }) {
-	if (!team.members.some((m) => getSpecies(team, m.species))) return <p className='text-base text-muted'>Add Pokémon to see the team&apos;s weaknesses and coverage.</p>;
-	return (
-		<div className='flex flex-col gap-6'>
-			<TeamCoverage team={team} />
-			{team.mode === 'competitive' && <Legality team={team} />}
-		</div>
 	);
 }
 
