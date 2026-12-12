@@ -291,6 +291,27 @@ describe('inspector routing', () => {
 		expect(s()).toMatchObject({ matchupType: 'Fire', inspector: 'matchups' });
 	});
 
+	it('opens a type tab over the current view and goes back to it', () => {
+		s().setInspector('moves', 1);
+		s().openTypeTab('Water');
+		expect(s().typeTab).toEqual({ type: 'Water', from: 'moves' });
+		expect(s().inspector).toBe('moves');
+		// a badge inside the tab swaps the type but keeps the way back
+		s().openTypeTab('Grass');
+		expect(s().typeTab).toEqual({ type: 'Grass', from: 'moves' });
+		s().closeTypeTab();
+		expect(s()).toMatchObject({ typeTab: null, inspector: 'moves' });
+	});
+
+	it('leaves the type tab for any other tab or the card types', () => {
+		s().openTypeTab('Fire');
+		s().setInspector('stats');
+		expect(s()).toMatchObject({ typeTab: null, inspector: 'stats' });
+		s().openTypeTab('Fire');
+		s().setMatchupType('Ice');
+		expect(s()).toMatchObject({ typeTab: null, inspector: 'matchups', matchupType: 'Ice' });
+	});
+
 	it('the merged layout rests on the card instead of the team view', () => {
 		s().setMerged(true);
 		expect(s().inspector).toBe('card');

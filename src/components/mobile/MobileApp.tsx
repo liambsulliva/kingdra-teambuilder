@@ -256,6 +256,15 @@ export function MobileApp() {
 		firstMember.current = memberUid;
 	}, [inspector, slot, memberUid]);
 
+	// a type badge anywhere opens its tab in the editor sheet, and Back from a tab opened over the team view closes the sheet
+	const isTypeTab = useStore((s) => !!s.typeTab);
+	const hadTypeTab = useRef(isTypeTab);
+	useEffect(() => {
+		if (isTypeTab) setSheet(true);
+		else if (hadTypeTab.current && inspector === 'team') closeEditor();
+		hadTypeTab.current = isTypeTab;
+	}, [isTypeTab, inspector, closeEditor]);
+
 	// the board's sheet-changes button goes to the Sync tab, which sits on Party
 	const openSync = () => {
 		useStore.getState().setDraftView({ draftView: 'sync' });
@@ -295,7 +304,7 @@ export function MobileApp() {
 					</button>
 				))}
 			</nav>
-			<Sheet fixed open={sheet && !!member} onClose={closeEditor} onExited={resetEditor} label='Editor'>
+			<Sheet fixed open={sheet && (!!member || isTypeTab)} onClose={closeEditor} onExited={resetEditor} label='Editor'>
 				<Inspector />
 			</Sheet>
 			<MemberActions />

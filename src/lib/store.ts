@@ -79,6 +79,8 @@ interface State {
 	fancyMotion: boolean;
 	activeMoveSlot: number | null;
 	matchupType: string | null;
+	/** A type badge opened this temporary side panel tab over `from`, the tab it came from. */
+	typeTab: { type: string; from: InspectorView } | null;
 	carouselTab: string;
 	carouselRole: string;
 	/** A support category from SUPPORT, or 'All support'. */
@@ -160,6 +162,8 @@ interface Actions {
 	showTeamAnalysis(on: boolean): void;
 	chose(): void;
 	setMatchupType(type: string | null): void;
+	openTypeTab(type: string): void;
+	closeTypeTab(): void;
 	setCarousel(patch: Partial<Pick<State, 'carouselTab' | 'carouselRole' | 'carouselSupport' | 'carouselSearch' | 'carouselGen'>>): void;
 
 	setBoxOpen(open: boolean): void;
@@ -418,6 +422,7 @@ export const useStore = create<Store>()((set, get) => {
 		fancyMotion: readFancyMotion(),
 		activeMoveSlot: null,
 		matchupType: null,
+		typeTab: null,
 		carouselTab: 'OU',
 		carouselRole: 'All roles',
 		carouselSupport: 'All support',
@@ -771,11 +776,14 @@ export const useStore = create<Store>()((set, get) => {
 			cardIfMerged();
 		},
 
-		setInspector: (view, slot = null) => set({ inspector: view, activeMoveSlot: view === 'moves' ? slot : null }),
+		setInspector: (view, slot = null) => set({ inspector: view, activeMoveSlot: view === 'moves' ? slot : null, typeTab: null }),
 		// merged, the analysis sits on the card tab, so that tab comes forward
 		showTeamAnalysis: (teamAnalysis) => set((s) => ({ teamAnalysis, inspector: teamAnalysis && s.merged ? 'card' : s.inspector })),
 		chose: () => set((s) => ({ chosen: s.chosen + 1 })),
-		setMatchupType: (matchupType) => set({ matchupType, inspector: 'matchups' }),
+		setMatchupType: (matchupType) => set({ matchupType, inspector: 'matchups', typeTab: null }),
+		// another badge inside the tab swaps the type and keeps the way back
+		openTypeTab: (type) => set((s) => ({ typeTab: { type, from: s.typeTab?.from ?? s.inspector } })),
+		closeTypeTab: () => set((s) => ({ inspector: s.typeTab?.from ?? s.inspector, typeTab: null })),
 		setCarousel: (patch) => set(patch),
 
 		setBoxOpen: (boxOpen) => set({ boxOpen, boxPartyUid: null }),

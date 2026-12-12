@@ -10,6 +10,8 @@ import { MovesView } from './MovesView';
 import { AbilityView, DetailsView, ItemView, LevelView, NatureView, TeraView } from './Pickers';
 import { MatchupsView } from './AnalysisViews';
 import { LocationsView, PokedexView } from './PokedexViews';
+import { TypeView } from './TypeView';
+import { TYPE_COLORS } from '@/components/ui/TypeBadge';
 
 /**
  * Right panel. Views swap instantly by design: no transition here. In the merged
@@ -21,6 +23,7 @@ export function Inspector() {
 	const view = useStore((s) => s.inspector);
 	const merged = useStore((s) => s.merged);
 	const setInspector = useStore((s) => s.setInspector);
+	const typeTab = useStore((s) => s.typeTab);
 	const casual = team.mode === 'casual';
 	const fields = fieldsFor(team);
 	// Each key row on the card has a tab of its own too, shown only where the format has that field.
@@ -50,13 +53,28 @@ export function Inspector() {
 					key={v}
 					icon={icon}
 					label={label}
-					selected={current === v}
+					selected={!typeTab && current === v}
 					disabled={needsMember(v) && !member}
 					onClick={() => setInspector(v)}
 				/>
 			))}
+			{typeTab && (
+				<button type='button' aria-label={`${typeTab.type} type`} aria-pressed className='squishy inline-flex size-8 items-center justify-center rounded-lg bg-accent-soft'>
+					<span className='size-3.5 rounded' style={{ backgroundColor: TYPE_COLORS[typeTab.type] }} />
+				</button>
+			)}
 		</div>
 	);
+
+	if (typeTab)
+		return (
+			<aside aria-label='Inspector' className='flex min-h-0 flex-1 flex-col'>
+				{strip}
+				<div className='min-h-0 flex-1 overflow-y-auto px-6 py-5'>
+					<TypeView team={team} type={typeTab.type} />
+				</div>
+			</aside>
+		);
 
 	if (current === 'card')
 		return (

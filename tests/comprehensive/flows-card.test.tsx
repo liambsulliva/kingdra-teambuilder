@@ -100,6 +100,28 @@ describe('the card for every member of every team', () => {
 		expect(s()).toMatchObject({ inspector: 'matchups', matchupType: type });
 	});
 
+	it('opens a type tab from a move cell badge and goes back to the tab it came from', async () => {
+		const t = lib.teams.find((x) => x.mode === 'competitive' && x.members.some((y) => y.moves.some(Boolean)))!;
+		const m = t.members.find((x) => x.moves.some(Boolean))!;
+		await putOnCard(t, m);
+		const inspector = () => byLabel('Inspector');
+		await click(byLabel('Stats', inspector()));
+		const badge = document.querySelector<HTMLElement>('[data-move-slot] [data-type-badge]')!;
+		const type = badge.dataset.typeBadge!;
+		await click(badge);
+		// the badge opens its tab, not the move editor under it
+		expect(s()).toMatchObject({ inspector: 'stats', typeTab: { type, from: 'stats' } });
+		expect(byLabel(`${type} type`, inspector()).getAttribute('aria-pressed')).toBe('true');
+		expect(hasText('Hits super effectively', inspector())).toBe(true);
+		await click(byLabel('Back', inspector()));
+		expect(s().typeTab).toBeNull();
+		expect(queryByLabel(`${type} type`, inspector())).toBeNull();
+		expect(byLabel('Stats', inspector()).getAttribute('aria-pressed')).toBe('true');
+		await click(badge);
+		await click(byLabel('Moves', inspector()));
+		expect(s()).toMatchObject({ inspector: 'moves', typeTab: null });
+	});
+
 	it('toggles shiny where the generation has it', async () => {
 		const t = lib.teams[0];
 		const m = t.members[0];

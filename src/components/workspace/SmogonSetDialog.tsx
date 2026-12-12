@@ -45,7 +45,7 @@ export function SmogonSetDialog({
 									<span className='min-w-0 flex-1 truncate text-sm font-semibold'>
 										{name}
 									</span>
-									{tera && <TypeBadge type={tera} small />}
+									{tera && <TypeBadge type={tera} small isStatic />}
 								</span>
 								{details.length > 0 && (
 									<span className='text-xs text-muted'>
