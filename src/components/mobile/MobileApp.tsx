@@ -234,6 +234,11 @@ export function MobileApp() {
 		closeEditor();
 	}, [chosen, closeEditor]);
 
+	// Team analysis, from the Teams tab, shows where the card does.
+	const isAnalysis = useStore((s) => s.teamAnalysis);
+	useEffect(() => {
+		if (isAnalysis) setTab('party');
+	}, [isAnalysis]);
 	// Opening a team from the Teams tab jumps to Party.
 	useEffect(() => {
 		if (openTeamId !== firstTeam.current) setTab('party');

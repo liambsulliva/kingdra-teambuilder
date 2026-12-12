@@ -9,7 +9,6 @@ import { ExpandedCard } from './ExpandedCard';
 import { PartyRow } from './PartyRow';
 import { DraftAnalysis, TeamTabs } from '@/components/draft/DraftAnalysis';
 import { TeamAnalysis } from '@/components/inspector/TeamAnalysis';
-import { IconButton } from '@/components/ui/IconButton';
 import { useIsMobile } from '@/lib/hooks';
 
 /** `empty` adds to the empty state (mobile: starter suggestions). */
@@ -21,7 +20,6 @@ export function Workspace({ empty }: { empty?: React.ReactNode } = {}) {
 	const draftView = useStore((s) => s.draftView);
 	const mobile = useIsMobile();
 	const isAnalysis = useStore((s) => s.teamAnalysis && !s.draftMode) && team.members.length > 0;
-	const showTeamAnalysis = useStore((s) => s.showTeamAnalysis);
 	const teamView = draftMode && draftView !== 'pokemon' ? draftView : null;
 	// A Pokémon dropped anywhere on the card goes onto the card: see DragLayer. A team view has no card to drop on.
 	const { setNodeRef, isOver, active } = useDroppable({ id: 'card', data: { kind: 'card' }, disabled: !!teamView || isAnalysis });
@@ -50,11 +48,7 @@ export function Workspace({ empty }: { empty?: React.ReactNode } = {}) {
 				{boxOpen ? (
 					<div className='h-14' />
 				) : (
-					<div className='flex items-start gap-3'>
-						{/* Draft Mode has its own team tabs */}
-						{!draftMode && team.members.length > 0 && <IconButton icon='team' label='Team analysis' selected={isAnalysis} onClick={() => showTeamAnalysis(!isAnalysis)} />}
-						<PartyRow />
-					</div>
+					<PartyRow />
 				)}
 			</div>
 		</div>

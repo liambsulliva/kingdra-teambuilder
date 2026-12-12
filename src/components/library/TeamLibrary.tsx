@@ -282,6 +282,8 @@ function TeamControls({ team, withMode, compact }: { team: Team; withMode?: bool
 	const setTeamContext = useStore((s) => s.setTeamContext);
 	const duplicateTeam = useStore((s) => s.duplicateTeam);
 	const deleteTeam = useStore((s) => s.deleteTeam);
+	const isAnalysis = useStore((s) => s.teamAnalysis);
+	const showTeamAnalysis = useStore((s) => s.showTeamAnalysis);
 	const toast = useStore((s) => s.toast);
 	const [confirming, setConfirming] = useState(false);
 	// The league sets a draft team's format, so it shows as a label, not a select.
@@ -327,6 +329,8 @@ function TeamControls({ team, withMode, compact }: { team: Team; withMode?: bool
 					</label>
 				</>
 			)}
+			{/* Draft Mode has its own team tabs */}
+			{!draftMode && team.members.length > 0 && <IconButton size='sm' icon='team' label='Team analysis' selected={isAnalysis} onClick={() => showTeamAnalysis(!isAnalysis)} />}
 			<IconButton size='sm' icon='duplicate' label='Duplicate team' onClick={() => duplicateTeam(team.id)} />
 			<IconButton size='sm' icon='export' label='Copy as Showdown text' onClick={copy} />
 			{confirming ? (

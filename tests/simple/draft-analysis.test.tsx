@@ -234,7 +234,7 @@ describe('legality tab', () => {
 		expect(queryButton('Fix', tab)).toBeTruthy();
 	});
 
-	it('offers Team analysis beside the party outside Draft Mode', async () => {
+	it('offers Team analysis on the open team outside Draft Mode', async () => {
 		resetStore();
 		await renderApp();
 		useStore.getState().addMember('Garchomp');
