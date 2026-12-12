@@ -163,7 +163,7 @@ function NewTeamDialog() {
 						className='h-9 rounded-md border border-line bg-bg px-3 text-base outline-none placeholder:text-muted focus:border-accent'
 					/>
 				</Field>
-				{draftMode ? null : (
+				{!draftMode && (
 					<>
 						<Field label='Mode'>
 							<ModeToggle value={mode} onChange={setMode} />

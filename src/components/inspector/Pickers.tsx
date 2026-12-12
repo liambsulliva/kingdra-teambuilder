@@ -29,10 +29,11 @@ function useApply(member: PokemonSet) {
 }
 
 function Heading({ title, hint }: { title: string; hint?: string }) {
+	if (!hint) return <span className='text-base font-semibold'>{title}</span>;
 	return (
 		<div className='flex flex-col'>
 			<span className='text-base font-semibold'>{title}</span>
-			{hint && <span className='text-xs text-muted'>{hint}</span>}
+			<span className='text-xs text-muted'>{hint}</span>
 		</div>
 	);
 }

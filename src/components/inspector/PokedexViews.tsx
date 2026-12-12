@@ -140,9 +140,7 @@ export function LocationsView({ team, member }: { team: Team; member: PokemonSet
 		.filter((r) => r.details.length);
 	return (
 		<div className='flex flex-col gap-3'>
-			<div className='flex flex-col'>
-				<span className='text-base font-semibold'>Where To Find {member.species}</span>
-			</div>
+			<span className='text-base font-semibold'>Where To Find {member.species}</span>
 			{loading && <p className='text-base text-muted'>Loading locations…</p>}
 			{error && <p className='flex items-center gap-1.5 text-base text-danger'><Icon name='warning' />Couldn&apos;t reach PokeAPI. Try again later.</p>}
 			{!loading && !error && !rows.length && <p className='text-base text-muted'>No wild encounters in Gen {team.gen}.</p>}
