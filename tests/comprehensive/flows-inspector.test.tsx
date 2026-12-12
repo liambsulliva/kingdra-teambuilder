@@ -120,11 +120,11 @@ describe('stats editing', () => {
 		await setEv('spa', 40);
 		await click(button('Reset EVs', inspector()));
 		expect(member().evs).toEqual(statTable(0));
-		await click(button('0 Attack IVs (special attackers)'));
+		await click(button('0 Atk IVs'));
 		expect(member().ivs.atk).toBe(0);
-		await click(button('Max Attack IVs'));
+		await click(button('Max Atk IVs'));
 		expect(member().ivs.atk).toBe(31);
-		await click(button('0 Speed IVs (Trick Room)'));
+		await click(button('0 Spe IVs'));
 		expect(member().ivs.spe).toBe(0);
 		type(ev('def', 'IVs'), '12');
 		await blur(ev('def', 'IVs'));
@@ -156,7 +156,7 @@ describe('stats editing', () => {
 
 	it('uses Stat Points in Champions: 32 per stat, 66 in total, no IVs', async () => {
 		await putOnCard(champs, 0);
-		expect(hasText('Base / final at level 50, IVs 31', inspector())).toBe(true);
+		expect(hasText('Lv 50, IVs 31', inspector())).toBe(true);
 		expect(inspector().querySelector('input[aria-label="HP IVs"]')).toBeNull();
 		await setEv('atk', 40, 'Stat Points');
 		expect(member().evs.atk).toBe(32);

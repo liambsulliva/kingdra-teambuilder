@@ -138,92 +138,74 @@ export function StatsView({
 	const spe = stats.spe;
 
 	return (
-		<div className='flex flex-col gap-4'>
-			<div className='flex items-end'>
-				<div className='flex flex-col'>
-					<span className='text-base font-semibold'>
-						{member.name || member.species}
-					</span>
-					<span className='text-xs text-muted'>
-						{fields.statPoints
-							? 'Base / final at level 50, IVs 31'
-							: `Base / final at level ${member.level}`}
-					</span>
-				</div>
-				<span className='flex-1' />
-				{!dv && (
-					<span
-						className={`text-xs tabular-nums ${total > limits.total ? 'text-danger' : 'text-muted'}`}
-					>
-						{limits.name} {total} / {limits.total}
-					</span>
-				)}
-			</div>
-			{STATS.map((s) => {
-				const marker =
-					nature?.plus === s && nature.minus !== s
-						? '+'
-						: nature?.minus === s && nature.plus !== s
-							? '−'
-							: undefined;
-				const ivMax = dv ? 15 : 31;
-				const iv = dv ? Math.floor(member.ivs[s] / 2) : member.ivs[s];
-				return (
-					<div key={s} className='flex flex-col gap-1.5'>
-						<StatRow
-							stat={s}
-							base={species.baseStats[s]}
-							final={stats[s]}
-							marker={marker}
-						/>
-						<div className='flex items-center gap-2 pl-[52px]'>
-							<button
-								type='button'
-								className='mr-2 text-xs text-muted hover:text-fg'
-								title='Double-click to reset'
-								onDoubleClick={() => setEv(s, 0)}
-							>
-								{dv ? 'Exp' : limits.label}
-							</button>
-							<ElasticSlider
-								identity={member.uid}
-								label={`${STAT_LABELS[s]} ${limits.name}`}
-								value={member.evs[s]}
-								max={limits.perStat}
-								step={limits.step}
-								onChange={(v) => setEv(s, v)}
+		<div className='flex flex-col gap-3'>
+			<div className='flex flex-col gap-2.5'>
+				{STATS.map((s) => {
+					const marker =
+						nature?.plus === s && nature.minus !== s
+							? '+'
+							: nature?.minus === s && nature.plus !== s
+								? '−'
+								: undefined;
+					const ivMax = dv ? 15 : 31;
+					const iv = dv ? Math.floor(member.ivs[s] / 2) : member.ivs[s];
+					return (
+						<div key={s} className='flex flex-col gap-1'>
+							<StatRow
+								stat={s}
+								base={species.baseStats[s]}
+								final={stats[s]}
+								marker={marker}
 							/>
-							<NumberBox
-								label={`${STAT_LABELS[s]} ${limits.name}`}
-								value={member.evs[s]}
-								min={0}
-								max={limits.perStat}
-								onCommit={(v) => setEv(s, v)}
-							/>
-							{fields.ivs && !(dv && s === 'hp') && (
-								<>
-									<button
-										type='button'
-										className='text-xs text-muted hover:text-fg'
-										title='Double-click to reset'
-										onDoubleClick={() => setIv(s, 31)}
-									>
-										{dv ? 'DV' : 'IV'}
-									</button>
-									<NumberBox
-										label={`${STAT_LABELS[s]} ${dv ? 'DVs' : 'IVs'}`}
-										value={iv}
-										min={0}
-										max={ivMax}
-										width='w-9'
-										onCommit={(v) => setIv(s, dv ? v * 2 + 1 : v)}
-									/>
-								</>
-							)}
+							<div className='flex items-center gap-2 pl-[52px]'>
+								<button
+									type='button'
+									className='mr-2 text-xs text-muted hover:text-fg'
+									title='Double-click to reset'
+									onDoubleClick={() => setEv(s, 0)}
+								>
+									{dv ? 'Exp' : limits.label}
+								</button>
+								<ElasticSlider
+									identity={member.uid}
+									label={`${STAT_LABELS[s]} ${limits.name}`}
+									value={member.evs[s]}
+									max={limits.perStat}
+									step={limits.step}
+									onChange={(v) => setEv(s, v)}
+								/>
+								<NumberBox
+									label={`${STAT_LABELS[s]} ${limits.name}`}
+									value={member.evs[s]}
+									min={0}
+									max={limits.perStat}
+									onCommit={(v) => setEv(s, v)}
+								/>
+								{fields.ivs && !(dv && s === 'hp') && (
+									<>
+										<button
+											type='button'
+											className='text-xs text-muted hover:text-fg'
+											title='Double-click to reset'
+											onDoubleClick={() => setIv(s, 31)}
+										>
+											{dv ? 'DV' : 'IV'}
+										</button>
+										<NumberBox
+											label={`${STAT_LABELS[s]} ${dv ? 'DVs' : 'IVs'}`}
+											value={iv}
+											min={0}
+											max={ivMax}
+											width='w-9'
+											onCommit={(v) => setIv(s, dv ? v * 2 + 1 : v)}
+										/>
+									</>
+								)}
+							</div>
 						</div>
-					</div>
-				);
-			})}
+					);
+				})}
+			</div>
 			<div className='flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-3 text-xs text-muted'>
 				{fields.nature && (
 					<button
@@ -252,7 +234,7 @@ export function StatsView({
 				</span>
 			</div>
 			{!dv && (
-				<div className='flex flex-wrap gap-x-4 gap-y-1 text-xs'>
+				<div className='flex items-center gap-x-2 whitespace-nowrap text-xs'>
 					<button
 						type='button'
 						className='h-[24px] text-muted hover:text-fg'
@@ -271,21 +253,24 @@ export function StatsView({
 								className='h-[24px] text-muted hover:text-fg'
 								onClick={() => setIv('atk', member.ivs.atk === 0 ? 31 : 0)}
 							>
-								{member.ivs.atk === 0
-									? 'Max Attack IVs'
-									: '0 Attack IVs (special attackers)'}
+								{member.ivs.atk === 0 ? 'Max Atk IVs' : '0 Atk IVs'}
 							</button>
 							<button
 								type='button'
 								className='h-[24px] text-muted hover:text-fg'
 								onClick={() => setIv('spe', member.ivs.spe === 0 ? 31 : 0)}
 							>
-								{member.ivs.spe === 0
-									? 'Max Speed IVs'
-									: '0 Speed IVs (Trick Room)'}
+								{member.ivs.spe === 0 ? 'Max Spe IVs' : '0 Spe IVs'}
 							</button>
 						</>
 					)}
+					<span className='flex-1' />
+					<span
+						className={`tabular-nums ${total > limits.total ? 'text-danger' : 'text-muted'}`}
+					>
+						{fields.statPoints && 'Lv 50, IVs 31 - '}
+						{limits.name} {total} / {limits.total}
+					</span>
 				</div>
 			)}
 			<a
