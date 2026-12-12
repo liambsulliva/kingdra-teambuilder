@@ -96,17 +96,18 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 	return (
 		<div className='relative w-full [container-type:inline-size]'>
 		{/* a wide pane puts the moves beside the key rows and Support, under the name, filling their height, and a `card-rows` window stacks them there in one shrinking column, its bottom level with Support, and any height the moves add spreads the key rows so Tera stays on Moves */}
-		<section aria-label={`${member.name || member.species} set`} className='flex w-full max-w-[580px] flex-col [@container(min-width:600px)]:grid [@container(min-width:600px)]:max-w-none [@container(min-width:600px)]:grid-cols-[minmax(262px,max-content)_minmax(300px,1fr)] [@container(min-width:600px)]:grid-rows-[auto_auto_auto_1fr] [@container(min-width:600px)]:content-start [@container(min-width:600px)]:gap-x-2 card-rows:grid card-rows:max-w-none card-rows:!grid-cols-[minmax(0,262px)_minmax(120px,1fr)] card-rows:!grid-rows-[auto_1fr_auto] card-rows:content-start card-rows:gap-x-2'>
+		<section aria-label={`${member.name || member.species} set`} className='flex w-full max-w-[580px] flex-col [@container(min-width:600px)]:grid [@container(min-width:600px)]:max-w-none [@container(min-width:600px)]:grid-cols-[minmax(262px,max-content)_minmax(300px,1fr)] [@container(min-width:600px)]:grid-rows-[auto_auto_auto_1fr] [@container(min-width:600px)]:content-start [@container(min-width:600px)]:gap-x-2 card-rows:grid card-rows:max-w-none card-rows:!grid-cols-[minmax(0,230px)_minmax(120px,1fr)] card-rows:!grid-rows-[auto_1fr_auto] card-rows:content-start card-rows:gap-x-2'>
 			{/* pl-2: the sprite lines up with the key row labels below. */}
-			<div className={`flex gap-4 pl-2 md:gap-6 [@container(min-width:600px)]:col-span-2 card-rows:col-span-2 ${draftMode ? 'mb-4' : 'mb-6'}`}>
+			{/* under 400px of card the name drops below the member actions instead of breaking mid-word beside them */}
+			<div className={`flex gap-4 pl-2 md:gap-6 [@container(max-width:399px)]:pt-10 [@container(min-width:600px)]:col-span-2 card-rows:col-span-2 ${draftMode ? 'mb-4' : 'mb-6'}`}>
 				{/* Top-aligned: the sprite's top edge lines up with the name's. */}
 				<div data-card-sprite className='flex size-[72px] shrink-0 items-start justify-center self-start md:size-[96px]'>
 					<PokemonSprite species={member.species} shiny={member.shiny} size={mobile ? 72 : 96} />
 				</div>
 				<div className='flex min-w-0 flex-1 flex-col gap-2.5'>
 					{/* On desktop the name and species run as far as the member actions at the top right of the panel, and wrap before them. */}
-					<div className='flex flex-wrap items-end gap-x-2 max-md:pr-36 md:w-max md:max-w-[calc(100cqw_-_260px)]'>
-						<h2 className='min-w-0 pb-0.5 [overflow-wrap:anywhere] font-head text-[24px] font-semibold leading-7 tracking-[-0.02em] md:text-[32px] md:leading-9'>{member.name || member.species}</h2>
+					<div className='flex flex-wrap items-end gap-x-2 [@container(min-width:400px)]:max-md:pr-[126px] [@container(min-width:400px)]:md:w-max [@container(min-width:400px)]:md:max-w-[calc(100cqw_-_243px)]'>
+						<h2 className='min-w-0 pb-0.5 [overflow-wrap:anywhere] font-head text-[24px] font-semibold leading-7 tracking-[-0.02em] md:text-[32px] md:leading-9 [@container(min-width:400px)_and_(max-width:479px)]:md:text-[24px] [@container(min-width:400px)_and_(max-width:479px)]:md:leading-7'>{member.name || member.species}</h2>
 						<span className='font-mono text-2xs text-muted'>#{species?.num ?? '?'}</span>
 						{member.name && <span className='text-xs text-muted'>{member.species}</span>}
 					</div>
@@ -136,9 +137,9 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 								type='button'
 								data-key-row={r.view}
 								onClick={() => setInspector(r.view)}
-								className='squishy group flex h-7 items-center gap-3 rounded px-2 text-left hover:bg-hover'
+								className='squishy group flex h-7 items-center gap-3 rounded px-2 text-left hover:bg-hover card-rows:gap-2'
 							>
-								<span className='w-16 shrink-0 text-xs text-muted'>{r.label}</span>
+								<span className='w-16 shrink-0 text-xs text-muted card-rows:w-14'>{r.label}</span>
 								<span className={`flex min-w-0 flex-1 items-center truncate text-base font-medium ${active ? 'text-accent' : r.value ? 'text-fg' : 'text-muted'}`}>
 									{r.view === 'nature' && nature ? (
 										<NatureText name={nature.name} plus={nature.plus} minus={nature.minus} />
@@ -173,7 +174,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 					</div>
 					{support.length > 0 && (
 						<div className='relative z-20 flex flex-wrap items-center gap-1.5 pl-2 min-h-7'>
-							{/* The row is its own layer (z-20), so an open tooltip sits above the move cells. On a wide pane it opens upward, so the hidden tooltip adds no scroll height under the card. */}
+							{/* The row is its own layer (z-20), so an open tooltip sits above the move cells. On a wide pane or in a card-rows window it opens upward, so the hidden tooltip adds no scroll height under the card. */}
 							<span className='mr-1 text-xs text-muted'>Support</span>
 							{support.map((g) => (
 								<span
@@ -187,7 +188,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 									{g.name}
 									<span
 										role='tooltip'
-										className={`pointer-events-none absolute left-0 top-6 z-50 [@container(min-width:600px)]:bottom-6 [@container(min-width:600px)]:top-auto w-max max-w-[260px] rounded bg-fg px-2 py-1 text-xs leading-5 text-bg opacity-0 transition-opacity duration-150 group-hover/support:opacity-100 group-focus-visible/support:opacity-100 ${mobile ? (tapped === g.name ? 'opacity-100' : 'hidden') : 'max-md:hidden'}`}
+										className={`pointer-events-none absolute left-0 top-6 z-50 [@container(min-width:600px)]:bottom-6 [@container(min-width:600px)]:top-auto card-rows:bottom-6 card-rows:top-auto w-max max-w-[260px] rounded bg-fg px-2 py-1 text-xs leading-5 text-bg opacity-0 transition-opacity duration-150 group-hover/support:opacity-100 group-focus-visible/support:opacity-100 ${mobile ? (tapped === g.name ? 'opacity-100' : 'hidden') : 'max-md:hidden'}`}
 									>
 										{g.moves.join(', ')}
 									</span>
@@ -293,7 +294,7 @@ function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = fa
 			{...attributes}
 			data-move-slot={slot}
 			onClick={onClick}
-			className={`drag-source flex h-14 flex-col justify-center gap-1 squishy rounded-md px-3 text-left card-rows:!h-auto ${isStretched ? '[@container(min-width:600px)]:h-auto' : '[@container(min-width:600px)]:h-[4.125rem]'} [@container(min-width:600px)]:px-4 ${isDragging ? 'opacity-40' : ''} ${
+			className={`drag-source flex h-14 flex-col justify-center gap-1 squishy rounded-md px-3 text-left max-[400px]:px-2 card-rows:!h-auto card-rows:py-1.5 ${isStretched ? '[@container(min-width:600px)]:h-auto' : '[@container(min-width:600px)]:h-[4.125rem]'} [@container(min-width:600px)]:px-4 ${isDragging ? 'opacity-40' : ''} ${
 				over ? 'border border-dashed border-accent bg-accent-soft' : move ? (active ? 'border-[1.5px] border-accent' : 'border border-line hover:border-line-strong') : `border border-dashed ${dropping ? 'border-accent' : 'border-line-strong'} hover:bg-hover`
 			}`}
 		>
@@ -304,7 +305,7 @@ function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = fa
 						<span className='truncate'>{move}</span>
 						{flagged && <Icon name='warning' className='text-danger' />}
 					</span>
-					<span className='flex items-center gap-1.5 text-xs text-muted'>
+					<span className='flex items-center gap-1 text-xs text-muted'>
 						{data && <TypeBadge type={data.type} />}
 						<span className='whitespace-nowrap'>{data ? `${data.category}${data.basePower ? ` - ${data.basePower}` : ''}` : 'Unknown move'}</span>
 					</span>

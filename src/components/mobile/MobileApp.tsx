@@ -259,9 +259,11 @@ export function MobileApp() {
 	const tabs: [TabId, IconName, string][] = [['teams', 'teams', 'Teams'], ['party', 'party', 'Party'], ['browse', 'browse', 'Browse']];
 	return (
 		<div className='flex h-dvh flex-col overflow-hidden'>
-			<header className='flex h-[52px] shrink-0 items-center gap-2 border-b border-line pl-4 pr-2'>
-				<Logo size={32} />
-				<span className='font-head text-[20px] font-bold leading-6'>Kingdra</span>
+			<header className='flex h-[52px] shrink-0 items-center gap-1 border-b border-line pl-4 pr-2'>
+				<span className='flex items-center gap-2'>
+					<Logo size={32} />
+					<span className='font-head text-[20px] font-bold leading-6'>Kingdra</span>
+				</span>
 				<span className='flex-1' />
 				<SpriteToggle />
 				<DraftToggle tooltip='none' />

@@ -157,7 +157,7 @@ export function SpriteToggle() {
 	const value = useStore((s) => s.spriteSet);
 	const setValue = useStore((s) => s.setSpriteSet);
 	return (
-		<div role='radiogroup' aria-label='Card sprites' className='mr-1 inline-flex gap-0.5 rounded-md border border-line p-0.5'>
+		<div role='radiogroup' aria-label='Card sprites' className='mr-1 inline-flex gap-0.5 rounded-md border border-line p-1'>
 			{(['bw', 'xy'] as const).map((v) => (
 				<button
 					key={v}

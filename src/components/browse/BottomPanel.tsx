@@ -125,7 +125,7 @@ export function emptyMessage(search: string, support: string, gen: number) {
 export const SEARCH_PLACEHOLDER = 'Search by name, role, type, or move.';
 
 const cardLook =
-	'flex h-[164px] shrink-0 flex-col gap-1.5 rounded-lg border bg-bg p-3 text-left';
+	'flex h-[164px] shrink-0 flex-col gap-1 rounded-lg border bg-bg p-3 text-left merged:h-[104px] merged:flex-row merged:items-start merged:gap-2.5';
 
 function CandidateBody({
 	species,
@@ -141,17 +141,19 @@ function CandidateBody({
 	return (
 		<>
 			<CardSprite species={species} />
-			<span className='truncate text-base font-semibold'>{species}</span>
-			<span className='flex gap-1'>
-				{types.map((t) => (
-					<TypeBadge key={t} type={t} />
-				))}
-			</span>
-			{!casual && (
-				<span className='truncate text-xs text-muted'>
-					{roles?.length ? roles.join('/') : 'No Smogon sets'}
+			<span className='flex min-w-0 flex-col gap-1'>
+				<span className='break-words text-base font-semibold leading-[18px]'>{species}</span>
+				<span className='flex gap-1'>
+					{types.map((t) => (
+						<TypeBadge key={t} type={t} />
+					))}
 				</span>
-			)}
+				{!casual && (
+					<span title={roles?.join(', ')} className='whitespace-nowrap text-xs text-muted'>
+						{roles?.length ? `${roles[0]}${roles.length > 1 ? ` +${roles.length - 1}` : ''}` : 'No Smogon sets'}
+					</span>
+				)}
+			</span>
 		</>
 	);
 }
@@ -163,7 +165,7 @@ export function CandidateOverlay({ species }: { species: string }) {
 	const types = getSpecies(team, species)?.types ?? [];
 	return (
 		<div
-			className={`${cardLook} w-[152px] -rotate-3 border-dashed border-line-strong opacity-[0.33]`}
+			className={`${cardLook} w-[180px] merged:w-[250px] -rotate-3 border-dashed border-line-strong opacity-[0.33]`}
 		>
 			<CandidateBody
 				species={species}
@@ -201,7 +203,7 @@ export const CandidateCard = memo(function CandidateCard({
 			{...listeners}
 			{...attributes}
 			onClick={() => addAndLand(() => addMember(species))}
-			className={`${cardLook} drag-source transition-colors ${wide ? 'w-full' : 'w-[152px]'} ${isDragging ? 'border-dashed border-line-strong opacity-[0.33]' : 'border-line hover:border-line-strong'}`}
+			className={`${cardLook} drag-source transition-colors ${wide ? 'w-full' : 'w-[180px] merged:w-[250px]'} ${isDragging ? 'border-dashed border-line-strong opacity-[0.33]' : 'border-line hover:border-line-strong'}`}
 		>
 			<span className='sr-only'>Add </span>
 			<CandidateBody
@@ -246,7 +248,7 @@ export function BottomPanel() {
 			className='flex shrink-0 flex-col border-t border-line'
 		>
 			{/* Search narrows and truncates its placeholder before the row wraps onto a second line. */}
-			<div className='flex min-h-[52px] shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-6 py-2.5'>
+			<div className='flex min-h-[52px] shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-6 py-2.5 merged:gap-y-1.5 merged:py-1.5'>
 				<h2 className='text-md font-semibold'>Suggestions</h2>
 				<Select
 					label='Generation'
@@ -348,7 +350,7 @@ export function BottomPanel() {
 						)
 							setPaged({ key: pageKey, limit: limit + 60 });
 					}}
-					className='scrollbar-none flex h-[183px] shrink-0 gap-3 overflow-x-auto px-6 pb-4 [mask-image:linear-gradient(to_right,black_calc(100%-96px),transparent)]'
+					className='scrollbar-none flex h-[183px] shrink-0 gap-3 overflow-x-auto merged:h-[118px] px-6 pb-4 [mask-image:linear-gradient(to_right,black_calc(100%-96px),transparent)]'
 				>
 					{list.slice(0, limit).map((s, i) => (
 						<div

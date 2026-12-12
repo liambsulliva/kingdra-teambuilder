@@ -306,7 +306,7 @@ function TeamControls({ team, withMode, compact }: { team: Team; withMode?: bool
 				<>
 					{/* The select is invisible over its label, so a long format name truncates instead of pushing the buttons out. */}
 					<label
-						className={`relative flex h-[20px] min-w-0 flex-1 items-center gap-0.5 rounded-md hover:bg-hover has-[select:focus-visible]:outline has-[select:focus-visible]:outline-[1.5px] has-[select:focus-visible]:outline-accent max-md:h-7 ${withMode ? 'px-1' : 'pr-1'}`}
+						className={`relative flex h-[20px] min-w-0 flex-1 items-center gap-1 rounded-md hover:bg-hover has-[select:focus-visible]:outline has-[select:focus-visible]:outline-[1.5px] has-[select:focus-visible]:outline-accent max-md:h-7 ${withMode ? 'px-1' : 'pr-1'}`}
 					>
 						<span className='sr-only'>Generation and format</span>
 						<span aria-hidden='true' className={`truncate font-medium ${compact ? 'text-2xs max-md:text-xs' : 'text-xs'}`}>
