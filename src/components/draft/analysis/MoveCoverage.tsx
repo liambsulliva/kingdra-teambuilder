@@ -12,7 +12,7 @@ export const MoveCoverage = ({ team, picks, versus }: { team: Team; picks: SideP
 	if (!learners) return <p className='text-base text-muted'>Reading learnsets</p>;
 	if (learners === 'failed') return <p className='text-base text-danger'>Kingdra couldn&apos;t load the learnsets, so reload the page to try again.</p>;
 	return (
-		<div className={`gap-x-8 ${versus ? 'max-w-[920px] [column-width:420px]' : 'max-w-[1000px] [column-width:300px]'}`}>
+		<div className={`gap-x-8 ${versus ? 'max-w-[920px] [column-width:420px]' : 'max-w-[1000px] [column-width:260px]'}`}>
 			{SUPPORT.map(({ name, moves }) => (
 				<section key={name} className='mb-3 break-inside-avoid'>
 					<h3 className='text-xs font-semibold text-muted'>{name}</h3>

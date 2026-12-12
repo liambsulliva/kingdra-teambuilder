@@ -8,7 +8,7 @@ import { memberPicks } from '@/lib/draft/analysis';
 import type { Team } from '@/lib/model';
 import { Legality, TeamCoverage } from './AnalysisViews';
 
-/** The whole team on one page, in place of the card. Sections sit side by side where the width allows, and the card area scrolls them as one. */
+/** The whole team on one page, in place of the card. The type grid runs the full width, the other sections balance into columns under it, and the card area scrolls them as one. */
 export function TeamAnalysis({ team }: { team: Team }) {
 	const picks = memberPicks({
 		members: team.members.filter((m) => getSpecies(team, m.species)),
@@ -19,22 +19,18 @@ export function TeamAnalysis({ team }: { team: Team }) {
 	return (
 		<section
 			aria-label={`${team.name} analysis`}
-			className='flex min-w-0 flex-wrap items-start gap-x-12 gap-y-8'
+			className='min-w-0 [column-gap:2rem] [column-width:420px] [&>*]:mb-5 [&>*]:break-inside-avoid'
 		>
-			<div className='min-w-0 max-w-[684px] flex-[1_1_576px]'>
+			<div className='max-w-[684px] [column-span:all]'>
 				<MatchupGrid {...props} />
 			</div>
-			<div className='flex min-w-0 max-w-[560px] flex-[1_1_320px] flex-col gap-6'>
+			<div className='flex flex-col gap-4 [container-type:inline-size]'>
 				<TeamCoverage team={team} />
 			</div>
-			<div className='min-w-0 max-w-[720px] flex-[1_1_420px]'>
-				<StatTable {...props} />
-			</div>
-			<div className='min-w-0 flex-[1_1_300px]'>
-				<MoveCoverage {...props} />
-			</div>
+			<StatTable {...props} />
+			<MoveCoverage {...props} />
 			{team.mode === 'competitive' && (
-				<div className='flex min-w-0 max-w-[640px] flex-[1_1_300px] flex-col'>
+				<div className='flex flex-col'>
 					<Legality team={team} />
 				</div>
 			)}

@@ -57,7 +57,7 @@ export const TypeGrid = ({ gen, groups, label, headWidth = 36, isStretched = fal
 		const { text, tone, title } = row.cell(type);
 		return (
 			<td key={`${row.key}:${type}`} title={title} className='p-px'>
-				<span aria-hidden className={`flex ${isStretched ? 'h-full min-h-[22px]' : 'h-[22px]'} items-center justify-center rounded-sm text-xs font-semibold tabular-nums ${TONES[tone]}`}>
+				<span aria-hidden className={`flex ${isStretched ? 'h-full min-h-5' : 'h-5'} items-center justify-center rounded-sm text-xs font-semibold tabular-nums ${TONES[tone]}`}>
 					{text}
 				</span>
 				<span className='sr-only'>{title}</span>

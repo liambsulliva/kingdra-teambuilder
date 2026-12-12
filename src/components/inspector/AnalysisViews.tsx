@@ -12,7 +12,7 @@ import { useStore } from '@/lib/store';
 
 function Section({ title, sub, children }: { title: string; sub?: React.ReactNode; children: React.ReactNode }) {
 	return (
-		<section className='flex flex-col gap-2.5'>
+		<section className='flex flex-col gap-2'>
 			<div className='flex items-end'>
 				<h3 className='text-base font-semibold'>{title}</h3>
 				<span className='flex-1' />
@@ -25,7 +25,7 @@ function Section({ title, sub, children }: { title: string; sub?: React.ReactNod
 
 function TypeCountGrid({ counts, bad }: { counts: [string, number][]; bad: (n: number) => boolean }) {
 	return (
-		<div className='grid grid-cols-3 gap-x-4 gap-y-1.5'>
+		<div className='grid grid-cols-3 gap-x-4 gap-y-1 [@container(min-width:520px)]:grid-cols-6'>
 			{counts.map(([t, n]) => (
 				<div key={t} className='flex items-center'>
 					<TypeBadge type={t} />

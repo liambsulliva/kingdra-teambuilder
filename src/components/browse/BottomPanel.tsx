@@ -232,7 +232,13 @@ export const CandidateCard = memo(function CandidateCard({
 	);
 });
 
+/** The suggestions panel, out of the way while the team analysis takes the main area. */
 export function BottomPanel() {
+	const isAnalysis = useStore((s) => s.teamAnalysis && !s.draftMode && (s.library.teams.find((t) => t.id === s.openTeamId)?.members.length ?? 0) > 0);
+	return isAnalysis ? null : <SuggestionsPanel />;
+}
+
+function SuggestionsPanel() {
 	const {
 		team,
 		list,

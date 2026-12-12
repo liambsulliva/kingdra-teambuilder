@@ -30,7 +30,7 @@ export const StatTable = ({ team, picks }: { team: Team; picks: SidePick[] }) =>
 									type='button'
 									title={`Sort by ${statLabel(stat)}`}
 									onClick={() => setSort({ stat, isAscending: isSorted && !sort.isAscending })}
-									className={`relative inline-flex h-10 w-full items-center justify-center pb-4 ${isSorted ? 'text-accent' : 'font-medium text-muted hover:text-fg'}`}
+									className={`relative inline-flex h-8 w-full items-center justify-center pb-3 ${isSorted ? 'text-accent' : 'font-medium text-muted hover:text-fg'}`}
 								>
 									{statLabel(stat)}
 									{isSorted && <Icon name={sort.isAscending ? 'chevron-up' : 'chevron-down'} size={10} className='absolute bottom-1' />}
@@ -43,7 +43,7 @@ export const StatTable = ({ team, picks }: { team: Team; picks: SidePick[] }) =>
 			<tbody>
 				{rows.map(({ pick, stats }) => (
 					<tr key={pick.key} className='border-t border-line'>
-						<th scope='row' className='h-7 text-left'>
+						<th scope='row' className='h-6 text-left'>
 							<span className='flex items-center gap-1.5' title={pick.species}>
 								<PokemonIcon species={pick.species} size={24} />
 								{/* a phone leaves room for the icon only, which names the species on hover */}
@@ -60,7 +60,7 @@ export const StatTable = ({ team, picks }: { team: Team; picks: SidePick[] }) =>
 			</tbody>
 			<tfoot>
 				<tr className='border-t border-line-strong font-semibold'>
-					<th scope='row' className='h-7 text-left'>
+					<th scope='row' className='h-6 text-left'>
 						Average
 					</th>
 					{STAT_KEYS.map((stat) => (
