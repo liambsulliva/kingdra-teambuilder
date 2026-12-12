@@ -293,17 +293,17 @@ function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = fa
 			{...attributes}
 			data-move-slot={slot}
 			onClick={onClick}
-			className={`drag-source flex min-h-14 flex-col justify-center gap-1 squishy rounded-md px-3 py-1.5 text-left max-[400px]:px-2 ${isStretched ? '[@container(min-width:620px)]:h-auto' : '[@container(min-width:620px)]:h-[4.125rem]'} [@container(min-width:620px)]:px-4 card-rows:!h-auto card-rows:min-h-0 card-rows:flex-row card-rows:items-center card-rows:justify-between card-rows:gap-x-2 card-rows:py-1 card-rows:!px-2.5 ${isDragging ? 'opacity-40' : ''} ${
+			className={`drag-source flex min-h-14 flex-col justify-center gap-1 squishy rounded-md px-3 py-1.5 text-left max-[400px]:px-2 ${isStretched ? '[@container(min-width:620px)]:h-auto' : '[@container(min-width:620px)]:h-[4.125rem]'} [@container(min-width:620px)]:px-4 card-rows:!h-auto card-rows:min-h-0 card-rows:flex-row card-rows:flex-wrap card-rows:items-center card-rows:justify-between card-rows:gap-x-2 card-rows:gap-y-0.5 card-rows:py-1 card-rows:!px-2.5 ${isDragging ? 'opacity-40' : ''} ${
 				over ? 'border border-dashed border-accent bg-accent-soft' : move ? (active ? 'border-[1.5px] border-accent' : 'border border-line hover:border-line-strong') : `border border-dashed ${dropping ? 'border-accent' : 'border-line-strong'} hover:bg-hover`
 			}`}
 		>
 			<span className='sr-only'>{move ? `Move ${slot + 1}: ` : `Move ${slot + 1}: empty. `}</span>
 			{move ? (
 				<>
-					<span className='flex min-w-0 items-center gap-x-1.5 text-base font-medium'>
+					<span className='flex items-center gap-x-1.5 text-base font-medium'>
 						<span className='whitespace-nowrap'>{move}</span>
 						{flagged && <Icon name='warning' className='shrink-0 text-danger' />}
-						{/* the badge sits left of the name as in the games, order-first keeps the name first for screen readers, and the name never wraps, a card too narrow for two such lines side by side stacks its moves */}
+						{/* the badge sits left of the name as in the games, order-first keeps the name first for screen readers, and the name never wraps, in a one-line cell too narrow for both the category drops under it */}
 						{data && <span className='order-first flex shrink-0'><TypeBadge type={data.type} /></span>}
 					</span>
 					<span className='whitespace-nowrap text-xs text-muted card-rows:shrink-0'>{data ? `${data.category}${data.basePower ? ` - ${data.basePower}` : ''}` : 'Unknown move'}</span>
