@@ -1,7 +1,7 @@
 'use client';
 
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
 import { Icon } from '@/components/ui/Icon';
 import { TypeBadge } from '@/components/ui/TypeBadge';
@@ -32,6 +32,8 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 	const [support, setSupport] = useState<SupportGroup[]>([]);
 	// Touch has no hover: a tap shows a support group's moves, and any other tap hides them.
 	const [tapped, setTapped] = useState<string | null>(null);
+	const movesRef = useRef<HTMLDivElement>(null);
+	const isStacked = useIsMovesStacked(movesRef, member.moves.join());
 	useEffect(() => {
 		if (!tapped) return;
 		const close = (e: PointerEvent) => !(e.target as Element).closest?.('[data-support]') && setTapped(null);
@@ -197,7 +199,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 						</div>
 					)}
 				</div>
-				<div className={`grid grid-cols-2 [@container(max-width:459px)]:grid-cols-1 gap-2 card-rows:col-start-2 card-rows:row-span-2 card-rows:row-start-2 card-rows:!grid-cols-1 card-rows:!grid-rows-[repeat(4,1fr)] card-rows:!gap-1.5 [@container(min-width:620px)]:col-start-2 [@container(min-width:620px)]:row-span-2 [@container(min-width:620px)]:row-start-2 ${draftMode ? '[@container(min-width:620px)]:grid-rows-2' : '[@container(min-width:620px)]:content-start'}`}>
+				<div ref={movesRef} className={`grid grid-cols-2 [@container(max-width:459px)]:grid-cols-1 gap-2 card-rows:col-start-2 card-rows:row-span-2 card-rows:row-start-2 card-rows:!grid-cols-1 card-rows:!grid-rows-[repeat(4,1fr)] card-rows:!gap-1.5 [@container(min-width:620px)]:col-start-2 [@container(min-width:620px)]:row-span-2 [@container(min-width:620px)]:row-start-2 ${draftMode ? '[@container(min-width:620px)]:grid-rows-2' : '[@container(min-width:620px)]:content-start'}`}>
 					{Array.from({ length: MAX_MOVES }, (_, i) => (
 						<MoveCell
 							key={i}
@@ -208,6 +210,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 							flagged={!!member.moves[i] && flagOn([member.moves[i]]).length > 0}
 							onClick={() => setInspector('moves', i)}
 							isStretched={draftMode}
+							isStacked={isStacked}
 						/>
 					))}
 				</div>
@@ -272,7 +275,7 @@ function EvolutionStep({ team, member, name }: { team: Team; member: PokemonSet;
 }
 
 /** `isStretched`: on a wide pane the cell fills its grid row, so the grid never pushes the rows beside it apart. An unstretched cell matches its height beside the three draft key rows. */
-function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = false }: { team: Team; slot: number; move: string; active: boolean; flagged: boolean; onClick: () => void; isStretched?: boolean }) {
+function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = false, isStacked = false }: { team: Team; slot: number; move: string; active: boolean; flagged: boolean; onClick: () => void; isStretched?: boolean; isStacked?: boolean }) {
 	const { setNodeRef, isOver, active: dragging } = useDroppable({ id: `moveslot:${slot}`, data: { kind: 'moveslot', slot } });
 	const { setNodeRef: dragRef, listeners, attributes, isDragging } = useDraggable({
 		id: `moveslot-drag:${slot}`,
@@ -293,20 +296,20 @@ function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = fa
 			{...attributes}
 			data-move-slot={slot}
 			onClick={onClick}
-			className={`drag-source flex min-h-14 flex-col justify-center gap-1 squishy rounded-md px-3 py-1.5 text-left max-[400px]:px-2 ${isStretched ? '[@container(min-width:620px)]:h-auto' : '[@container(min-width:620px)]:h-[4.125rem]'} [@container(min-width:620px)]:px-4 card-rows:!h-auto card-rows:min-h-0 card-rows:flex-row card-rows:flex-wrap card-rows:items-center card-rows:justify-between card-rows:gap-x-2 card-rows:gap-y-0.5 card-rows:py-1 card-rows:!px-2.5 ${isDragging ? 'opacity-40' : ''} ${
+			className={`drag-source flex min-h-14 flex-col justify-center gap-1 squishy rounded-md px-3 py-1.5 text-left max-[400px]:px-2 ${isStretched ? '[@container(min-width:620px)]:h-auto' : '[@container(min-width:620px)]:h-[4.125rem]'} [@container(min-width:620px)]:px-4 card-rows:!h-auto card-rows:min-h-0 ${isStacked ? 'card-rows:gap-0.5' : 'card-rows:flex-row card-rows:items-center card-rows:justify-between card-rows:gap-x-2'} card-rows:py-1 card-rows:!px-2.5 ${isDragging ? 'opacity-40' : ''} ${
 				over ? 'border border-dashed border-accent bg-accent-soft' : move ? (active ? 'border-[1.5px] border-accent' : 'border border-line hover:border-line-strong') : `border border-dashed ${dropping ? 'border-accent' : 'border-line-strong'} hover:bg-hover`
 			}`}
 		>
 			<span className='sr-only'>{move ? `Move ${slot + 1}: ` : `Move ${slot + 1}: empty. `}</span>
 			{move ? (
 				<>
-					<span className='flex items-center gap-x-1.5 text-base font-medium'>
+					<span data-move-name className='flex w-max items-center gap-x-1.5 text-base font-medium'>
 						<span className='whitespace-nowrap'>{move}</span>
 						{flagged && <Icon name='warning' className='shrink-0 text-danger' />}
-						{/* the badge sits left of the name as in the games, order-first keeps the name first for screen readers, and the name never wraps, in a one-line cell too narrow for both the category drops under it */}
+						{/* the badge sits left of the name as in the games, order-first keeps the name first for screen readers, and the name never wraps */}
 						{data && <span className='order-first flex shrink-0'><TypeBadge type={data.type} /></span>}
 					</span>
-					<span className='whitespace-nowrap text-xs text-muted card-rows:shrink-0'>{data ? `${data.category}${data.basePower ? ` - ${data.basePower}` : ''}` : 'Unknown move'}</span>
+					<span data-move-meta className='w-max whitespace-nowrap text-xs text-muted card-rows:shrink-0'>{data ? `${data.category}${data.basePower ? ` - ${data.basePower}` : ''}` : 'Unknown move'}</span>
 					<span className='sr-only'>. Change</span>
 				</>
 			) : (
@@ -317,4 +320,33 @@ function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = fa
 			)}
 		</button>
 	);
+}
+
+/** True when any move cell is too narrow for its name and category on one line, so every cell puts the category under the name. */
+function useIsMovesStacked(ref: RefObject<HTMLDivElement | null>, moves: string) {
+	const [isStacked, setIsStacked] = useState(false);
+	useLayoutEffect(() => {
+		const grid = ref.current;
+		if (!grid) return;
+		//* w-max keeps the name and category at their one-line widths in either layout, so the measure never flips back and forth
+		const measure = () => {
+			const cells = [...grid.querySelectorAll<HTMLElement>('[data-move-slot]')];
+			setIsStacked(
+				cells.some((cell) => {
+					const name = cell.querySelector<HTMLElement>('[data-move-name]');
+					const meta = cell.querySelector<HTMLElement>('[data-move-meta]');
+					if (!name || !meta) return false;
+					const style = getComputedStyle(cell);
+					const room = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+					return name.offsetWidth + meta.offsetWidth + 8 > room;
+				}),
+			);
+		};
+		const observer = new ResizeObserver(measure);
+		observer.observe(grid);
+		grid.querySelectorAll('[data-move-name], [data-move-meta]').forEach((el) => observer.observe(el));
+		measure();
+		return () => observer.disconnect();
+	}, [ref, moves]);
+	return isStacked;
 }
