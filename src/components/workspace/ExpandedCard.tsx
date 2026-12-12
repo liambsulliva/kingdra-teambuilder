@@ -97,10 +97,10 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 
 	return (
 		<div className='relative w-full [container-type:inline-size]'>
-		{/* a wide pane puts the moves beside the key rows and Support, under the name, filling their height, and a 651 to 965px window stacks them there in one shrinking column, its bottom level with Support */}
-		<section aria-label={`${member.name || member.species} set`} className='flex w-full max-w-[580px] flex-col [@container(min-width:600px)]:grid [@container(min-width:600px)]:max-w-none [@container(min-width:600px)]:grid-cols-[minmax(262px,max-content)_minmax(300px,1fr)] [@container(min-width:600px)]:grid-rows-[auto_auto_auto_1fr] [@container(min-width:600px)]:content-start [@container(min-width:600px)]:gap-x-2 min-[651px]:max-[965px]:grid min-[651px]:max-[965px]:max-w-none min-[651px]:max-[965px]:grid-cols-[minmax(0,262px)_minmax(120px,1fr)] min-[651px]:max-[965px]:grid-rows-[auto_auto_auto_1fr] min-[651px]:max-[965px]:content-start min-[651px]:max-[965px]:gap-x-2'>
+		{/* a wide pane puts the moves beside the key rows and Support, under the name, filling their height, and a `card-rows` window stacks them there in one shrinking column, its bottom level with Support */}
+		<section aria-label={`${member.name || member.species} set`} className='flex w-full max-w-[580px] flex-col [@container(min-width:600px)]:grid [@container(min-width:600px)]:max-w-none [@container(min-width:600px)]:grid-cols-[minmax(262px,max-content)_minmax(300px,1fr)] [@container(min-width:600px)]:grid-rows-[auto_auto_auto_1fr] [@container(min-width:600px)]:content-start [@container(min-width:600px)]:gap-x-2 card-rows:grid card-rows:max-w-none card-rows:!grid-cols-[minmax(0,262px)_minmax(120px,1fr)] card-rows:grid-rows-[auto_auto_auto_1fr] card-rows:content-start card-rows:gap-x-2'>
 			{/* pl-2: the sprite lines up with the key row labels below. */}
-			<div className={`flex gap-4 pl-2 md:gap-6 [@container(min-width:600px)]:col-span-2 min-[651px]:max-[965px]:col-span-2 ${draftMode ? 'mb-4' : 'mb-6'}`}>
+			<div className={`flex gap-4 pl-2 md:gap-6 [@container(min-width:600px)]:col-span-2 card-rows:col-span-2 ${draftMode ? 'mb-4' : 'mb-6'}`}>
 				{/* Top-aligned: the sprite's top edge lines up with the name's. */}
 				<div data-card-sprite className='flex size-[72px] shrink-0 items-start justify-center self-start md:size-[96px]'>
 					<PokemonSprite species={member.species} shiny={member.shiny} size={mobile ? 72 : 96} />
@@ -164,8 +164,8 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 			)}
 
 			{/* a wide pane keeps the Moves label, Load and Support under the details on the left, and the move cells on the right */}
-			<div className='flex flex-col gap-2 [@container(min-width:600px)]:contents min-[651px]:max-[965px]:contents'>
-				<div className='flex flex-col [@container(min-width:600px)]:col-start-1 min-[651px]:max-[965px]:col-start-1 min-[651px]:max-[965px]:self-end'>
+			<div className='flex flex-col gap-2 [@container(min-width:600px)]:contents card-rows:contents'>
+				<div className='flex flex-col [@container(min-width:600px)]:col-start-1 card-rows:col-start-1 card-rows:self-end'>
 					{/* The set buttons follow the Load button inline and wrap back to the left edge. */}
 					<div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-2 min-h-7'>
 						<span className='text-xs text-muted'>Moves</span>
@@ -204,7 +204,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 						</div>
 					)}
 				</div>
-				<div className={`grid grid-cols-2 gap-2 min-[651px]:max-[965px]:col-start-2 min-[651px]:max-[965px]:row-span-2 min-[651px]:max-[965px]:row-start-2 min-[651px]:max-[965px]:grid-cols-1 min-[651px]:max-[965px]:grid-rows-[repeat(4,1fr)] [@container(min-width:600px)]:col-start-2 [@container(min-width:600px)]:row-span-2 [@container(min-width:600px)]:row-start-2 ${draftMode ? '[@container(min-width:600px)]:grid-rows-2' : '[@container(min-width:600px)]:content-start'}`}>
+				<div className={`grid grid-cols-2 gap-2 card-rows:col-start-2 card-rows:row-span-2 card-rows:row-start-2 card-rows:!grid-cols-1 card-rows:!grid-rows-[repeat(4,1fr)] [@container(min-width:600px)]:col-start-2 [@container(min-width:600px)]:row-span-2 [@container(min-width:600px)]:row-start-2 ${draftMode ? '[@container(min-width:600px)]:grid-rows-2' : '[@container(min-width:600px)]:content-start'}`}>
 					{Array.from({ length: MAX_MOVES }, (_, i) => (
 						<MoveCell
 							key={i}
@@ -301,7 +301,7 @@ function MoveCell({ team, slot, move, active, flagged, onClick, isStretched = fa
 			{...attributes}
 			data-move-slot={slot}
 			onClick={onClick}
-			className={`drag-source flex h-14 flex-col justify-center gap-1 rounded-md px-3 text-left transition-colors min-[651px]:max-[965px]:h-auto ${isStretched ? '[@container(min-width:600px)]:h-auto' : '[@container(min-width:600px)]:h-[4.125rem]'} [@container(min-width:600px)]:px-4 ${isDragging ? 'opacity-40' : ''} ${
+			className={`drag-source flex h-14 flex-col justify-center gap-1 rounded-md px-3 text-left transition-colors card-rows:!h-auto ${isStretched ? '[@container(min-width:600px)]:h-auto' : '[@container(min-width:600px)]:h-[4.125rem]'} [@container(min-width:600px)]:px-4 ${isDragging ? 'opacity-40' : ''} ${
 				over ? 'border border-dashed border-accent bg-accent-soft' : move ? (active ? 'border-[1.5px] border-accent' : 'border border-line hover:border-line-strong') : `border border-dashed ${dropping ? 'border-accent' : 'border-line-strong'} hover:bg-hover`
 			}`}
 		>

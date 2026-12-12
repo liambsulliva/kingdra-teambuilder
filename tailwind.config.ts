@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 
 // Colors mirror the Figma variables (Primitives + Color light/dark) through
 // CSS custom properties defined in globals.css. Accent is blue; danger (red)
@@ -59,6 +60,9 @@ const config: Config = {
 			},
 		},
 	},
-	plugins: [],
+	plugins: [
+		// card-rows stacks the card's moves in one column beside the key rows at these window widths
+		plugin(({ addVariant }) => addVariant('card-rows', ['@media (min-width: 651px) and (max-width: 965px)', '@media (min-width: 1100px) and (max-width: 1350px)'])),
+	],
 };
 export default config;
