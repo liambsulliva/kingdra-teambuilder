@@ -56,7 +56,7 @@ export function AbilityView({ team, member }: { team: Team; member: PokemonSet }
 	const abilities = abilitiesFor(team, member.species);
 	return (
 		<div className='flex flex-col gap-3'>
-			<Heading title='Ability' hint={`What ${member.species} can have in Gen ${team.gen}`} />
+			<Heading title='Ability' />
 			<div className='flex flex-col'>
 				{abilities.map(({ ability, hidden, special }) => (
 					<Row key={ability.id} selected={member.ability === ability.name} onClick={() => apply('ability', { ability: ability.name }, true)}>
@@ -85,7 +85,7 @@ export function ItemView({ team, member }: { team: Team; member: PokemonSet }) {
 	const shown = useMemo(() => searchItems(items, query).slice(0, 120), [items, query]);
 	return (
 		<div className='flex flex-col gap-3'>
-			<Heading title='Item' hint={`${items.length} held items in Gen ${team.gen}`} />
+			<Heading title='Item' />
 			<SearchField autoFocus placeholder='Search items and effects' value={query} onChange={(e) => setQuery(e.target.value)} onClear={() => setQuery('')} />
 			<div className='flex flex-col'>
 				{member.item && (
@@ -132,7 +132,7 @@ export function TeraView({ team, member }: { team: Team; member: PokemonSet }) {
 	const types = [...typesForGen(team.gen), 'Stellar'];
 	return (
 		<div className='flex flex-col gap-3'>
-			<Heading title='Tera type' hint='Defaults to the first type when empty' />
+			<Heading title='Tera type' />
 			<div className='flex flex-wrap gap-2'>
 				{types.map((t) => (
 					<button
@@ -150,11 +150,11 @@ export function TeraView({ team, member }: { team: Team; member: PokemonSet }) {
 	);
 }
 
-export function LevelView({ team, member }: { team: Team; member: PokemonSet }) {
+export function LevelView({ member }: { team: Team; member: PokemonSet }) {
 	const apply = useApply(member);
 	return (
 		<div className='flex flex-col gap-3'>
-			<Heading title='Level' hint={team.format.includes('vgc') ? 'VGC battles at level 50' : team.format.endsWith('lc') ? 'Little Cup is level 5' : '1 to 100'} />
+			<Heading title='Level' />
 			<div className='flex items-center gap-2'>
 				<NumberBox label='Level' value={member.level} min={1} max={100} width='w-16' onCommit={(v) => apply('level', { level: v })} />
 				{[100, 50, 5].map((l) => (
@@ -188,7 +188,7 @@ export function DetailsView({ team, member }: { team: Team; member: PokemonSet }
 	const set = (patch: Partial<PokemonSet>) => updateSet(member.uid, patch);
 	return (
 		<div className='flex flex-col gap-3'>
-			<Heading title='Details' hint={`Fields that exist in Gen ${team.gen}`} />
+			<Heading title='Details' />
 			<div className='flex flex-col'>
 				<Field label='Nickname'>
 					<input
@@ -219,7 +219,6 @@ export function DetailsView({ team, member }: { team: Team; member: PokemonSet }
 				{f.happiness && (
 					<Field label='Happiness'>
 						<NumberBox label='Happiness' value={member.happiness} min={0} max={255} width='w-14' onCommit={(v) => set({ happiness: v })} />
-						<span className='text-xs text-muted'>0 to 255. Return and Frustration use this</span>
 					</Field>
 				)}
 				{f.pokeball && (

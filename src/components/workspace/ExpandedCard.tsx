@@ -262,7 +262,7 @@ function EvolutionStep({ team, member, name }: { team: Team; member: PokemonSet;
 			aria-disabled={gated ? true : undefined}
 			onClick={current || gated ? undefined : () => hopAndSwap(document.querySelector('[data-card-sprite]'), () => changeSpecies(member.uid, name))}
 			className={`bounce-host drag-source group flex flex-col items-center gap-1 ${gated ? 'cursor-not-allowed' : current ? 'cursor-grab' : 'cursor-pointer'} ${isDragging ? 'opacity-40' : ''}`}
-			title={gated ?? (current ? `Drag onto another team to move ${member.name || name} there` : `Switch to ${name}. Drag onto another team to move it there as ${name}`)}
+			title={gated ?? (current ? `Drag onto another team to move ${member.name || name} there` : `Drag onto another team to move it there as ${name}`)}
 		>
 			<PokemonIcon species={name} className={`bounce-glyph ${gated ? 'opacity-40 grayscale' : ''}`} />
 			<span className={`h-0.5 w-5 rounded-full ${current ? 'bg-accent' : 'bg-transparent'}`} />

@@ -71,7 +71,7 @@ export function Inspector() {
 
 	let body: React.ReactNode = null;
 	if (current === 'team') body = <TeamView team={team} />;
-	else if (!member) body = <p className='text-base text-muted'>Pick a party member to edit it here.</p>;
+	else if (!member) body = <p className='text-base text-muted'>Pick a party member.</p>;
 	else {
 		const props = { team, member };
 		body = {

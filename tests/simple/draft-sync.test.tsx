@@ -73,7 +73,6 @@ describe('draft sync empty state', () => {
 
 	it('lists the waiting changes and no empty-state line while any are still waiting', async () => {
 		await openSync(draft({ dismissed: { 'add:Kingdra': '' } }));
-		expect(hasText('Changes between your current roster and the sheet.')).toBe(true);
 		expect(hasText('The sheet has Pelipper on your team.')).toBe(true);
 		expect(hasText('The sheet has Kingdra on your team.')).toBe(false);
 		expect(hasText('All changes are dismissed')).toBe(false);

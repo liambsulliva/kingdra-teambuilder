@@ -37,11 +37,7 @@ export function DraftSyncView() {
 					</Button>
 				)}
 			</div>
-			<p className='text-xs text-muted'>
-				{coach
-					? `Changes between your current roster and ${site}. Your roster can differ from ${site}, so plan ahead as you like.`
-					: "You aren't a coach in this league, so every Pokémon is open to you. Pick your coach in the league sheet settings to compare your own picks."}
-			</p>
+			{!coach && <p className='text-xs text-muted'>Pick your coach in the league sheet to compare your picks.</p>}
 			{list.length ? (
 				<ul className='flex flex-col gap-2'>
 					{list.map((s) => {

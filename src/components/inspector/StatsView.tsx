@@ -154,11 +154,6 @@ export function StatsView({
 				{!dv && (
 					<span
 						className={`text-xs tabular-nums ${total > limits.total ? 'text-danger' : 'text-muted'}`}
-						title={
-							fields.statPoints
-								? 'Up to 32 Stat Points per stat, 66 in total'
-								: '510 is the legal total; 508 is the most that changes stats'
-						}
 					>
 						{limits.name} {total} / {limits.total}
 					</span>

@@ -104,7 +104,6 @@ function BoxGrid() {
 					<BoxCell key={i} box={index} slot={i} set={set} selected={false} onSelect={() => takeFromBox(index, i)} />
 				))}
 			</div>
-			<p className='text-xs text-muted'>Tap a Pokémon to move it between the Box and the party. Long-press to drag; drop on a member to swap.</p>
 		</div>
 	);
 }

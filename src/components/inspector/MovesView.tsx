@@ -178,13 +178,7 @@ export function MovesView({
 							? `Move ${activeSlot + 1}`
 							: 'Moves'}
 				</span>
-				<span className='text-xs text-muted'>
-					{activeSlot !== null
-						? 'Pick a move to set this slot, or drag it onto any slot'
-						: nextEmpty >= 0
-							? 'Pick a move to fill the next empty slot, or drag it onto any slot'
-							: 'All four moves are set. Pick a slot on the card to replace it'}
-				</span>
+				{activeSlot === null && nextEmpty < 0 && <span className='text-xs text-muted'>Pick a slot on the card to replace a move</span>}
 			</div>
 			<SearchField
 				ref={search}

@@ -79,7 +79,7 @@ export function RosterRow({ className = '' }: { className?: string }) {
 			{draft.roster.map((entry) => (
 				<RosterChip key={entry.uid} entry={entry} draft={draft} taken={taken} />
 			))}
-			{!draft.roster.length && <li className='flex h-11 items-center text-base text-muted'>Your roster is empty. Click a card below to draft it.</li>}
+			{!draft.roster.length && <li className='flex h-11 items-center text-base text-muted'>Your roster is empty.</li>}
 		</ul>
 	);
 }

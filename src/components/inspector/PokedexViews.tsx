@@ -142,11 +142,10 @@ export function LocationsView({ team, member }: { team: Team; member: PokemonSet
 		<div className='flex flex-col gap-3'>
 			<div className='flex flex-col'>
 				<span className='text-base font-semibold'>Where To Find {member.species}</span>
-				<span className='text-xs text-muted'>Wild encounters in Gen {team.gen} games</span>
 			</div>
 			{loading && <p className='text-base text-muted'>Loading locations…</p>}
 			{error && <p className='flex items-center gap-1.5 text-base text-danger'><Icon name='warning' />Couldn&apos;t reach PokeAPI. Try again later.</p>}
-			{!loading && !error && !rows.length && <p className='text-base text-muted'>No wild encounters in Gen {team.gen}. It may be an evolution, gift or event Pokémon.</p>}
+			{!loading && !error && !rows.length && <p className='text-base text-muted'>No wild encounters in Gen {team.gen}.</p>}
 			<ul className='flex flex-col'>
 				{rows.map((r) => (
 					<li key={r.area} className='flex flex-col gap-1 border-b border-line py-2.5'>

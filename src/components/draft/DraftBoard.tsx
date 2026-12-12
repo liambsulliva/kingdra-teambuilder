@@ -109,7 +109,7 @@ export const BoardCard = memo(function BoardCard({ item, wide }: { item: BoardIt
 			{...listeners}
 			{...attributes}
 			aria-disabled={unassignable || undefined}
-			title={state.ok ? `Draft ${species}` : state.message}
+			title={state.ok ? undefined : state.message}
 			onClick={() => (drafted ? addAndLand(() => addMember(teamSpecies(species))) : draftPick(species))}
 			className={`${cardLook} drag-source transition-colors ${wide ? 'w-full' : 'w-[152px]'} ${
 				isDragging

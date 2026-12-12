@@ -19,18 +19,16 @@ const picks = (n: number) => `${n} ${n === 1 ? 'pick' : 'picks'}`;
 
 /** Whether the format follows the Rules tab. */
 function formatHint(league: League, format: string) {
-	if (league.rules.format === format) return 'From the Rules tab.';
-	return 'National Dex allows Pokémon, moves and items from past games.';
+	return league.rules.format === format ? 'From the Rules tab.' : undefined;
 }
 
 function coachHint(coach: string | null, isFilling: boolean) {
-	if (!coach) return 'Every Pokémon stays available, whoever has drafted it.';
-	return isFilling ? "Other coaches' picks become unavailable, and yours go on your roster." : 'Your roster stays as it is, and any changes to your picks wait in Draft sync.';
+	return coach && isFilling ? "Other coaches' picks become unavailable, and yours go on your roster." : undefined;
 }
 
 /** Where the sheet states a figure, and whether its places disagree. */
 function sourceHint(found: Found[], value: number) {
-	if (!found.length) return "The sheet doesn't say. Set it here.";
+	if (!found.length) return "The sheet doesn't say.";
 	const others = found.filter((f) => f.value !== value);
 	const from = found.find((f) => f.value === value);
 	const head = from ? `From ${from.where}.` : 'You changed this.';
@@ -38,9 +36,9 @@ function sourceHint(found: Found[], value: number) {
 }
 
 const SOURCES: Record<LeagueSource['kind'], { icon: IconName; title: string; note: string }> = {
-	google: { icon: 'link', title: 'League sheet', note: 'Live Google Sheet. Kingdra keeps it current.' },
-	file: { icon: 'upload', title: 'Uploaded league', note: "Uploaded file. It won't update." },
-	drafteon: { icon: 'import', title: 'Drafteon league', note: 'Drafteon export, so import it again to see new picks.' },
+	google: { icon: 'link', title: 'League sheet', note: 'Google Sheet' },
+	file: { icon: 'upload', title: 'Uploaded league', note: "Uploaded file, won't update" },
+	drafteon: { icon: 'import', title: 'Drafteon league', note: "Drafteon import, won't update" },
 };
 
 function SourceLine({ league }: { league: League }) {
@@ -112,7 +110,6 @@ function DrafteonImport({ busy, disabled, error, onImport }: { busy: boolean; di
 
 function SetupForm() {
 	const current = useStore((s) => s.library.draft);
-	const replacing = useStore((s) => s.draftMode);
 	const setDialog = useStore((s) => s.setDialog);
 	const confirmDraft = useStore((s) => s.confirmDraft);
 	const [league, setLeague] = useState<League | null>(current?.league ?? null);
@@ -122,7 +119,6 @@ function SetupForm() {
 	const [error, setError] = useState('');
 	const [drafteonOpen, setDrafteonOpen] = useState(false);
 	const file = useRef<HTMLInputElement>(null);
-	const fresh = league !== current?.league;
 
 	const load = async (kind: 'link' | 'file' | 'drafteon', run: () => Promise<League>) => {
 		setBusy(kind);
@@ -147,10 +143,6 @@ function SetupForm() {
 
 	return (
 		<div className='flex flex-col gap-5'>
-			<p role='note' className='flex items-start gap-1.5 rounded-md border border-line px-3 py-2 text-xs'>
-				<Icon name='about' className='mt-px shrink-0 text-accent' />
-				Draft Mode supports Pokémon Champions OU and Champions National Dex for now. Other formats are coming later.
-			</p>
 			<form
 				className='flex flex-col gap-2'
 				onSubmit={(e) => {
@@ -201,7 +193,7 @@ function SetupForm() {
 				</Dialog>
 				<p className='flex items-start gap-1.5 text-xs text-muted'>
 					<Icon name='warning' className='mt-px shrink-0' />
-					An upload or Drafteon import is a snapshot, so Kingdra won&apos;t see later picks or rule changes until you import again. Use a Google Sheets link to stay current.
+					Uploads and Drafteon imports don&apos;t update, so use a Google Sheets link to stay current.
 				</p>
 			</div>
 			<ErrorNote message={error} />
@@ -209,9 +201,6 @@ function SetupForm() {
 				<>
 					<div className='h-px bg-line' />
 					<SourceLine league={league} />
-					{replacing && fresh && (
-						<p className='text-xs text-muted'>Your roster and teams stay. Kingdra prices your picks against this sheet and flags any that no longer fit.</p>
-					)}
 					<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
 						<Field label='Format' hint={formatHint(league, settings.format)}>
 							<Select label='Format' value={settings.format} options={[...DRAFT_MODE_FORMATS]} onChange={(format) => patch({ format })} />

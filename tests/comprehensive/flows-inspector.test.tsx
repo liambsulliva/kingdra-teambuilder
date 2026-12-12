@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { abilitiesFor, calcStats, fieldsFor, getSpecies, itemsFor, learnableMoves, trainingLimits } from '@/lib/dex';
+import { abilitiesFor, calcStats, fieldsFor, getSpecies, learnableMoves, trainingLimits } from '@/lib/dex';
 import { STATS, STAT_LABELS, newSet, newTeam, statTable, type Library, type StatID, type Team } from '@/lib/model';
 import { useStore } from '@/lib/store';
 import { mockApi, seedLocalLibrary } from '../helpers/env';
@@ -290,7 +290,6 @@ describe('pickers', () => {
 	it('searches items by name and effect, picks one and removes it', async () => {
 		await putOnCard(ou, 0);
 		await view('Item');
-		expect(hasText(`${itemsFor(ou).length} held items in Gen 9`, inspector())).toBe(true);
 		type(inspector().querySelector('input[type="search"]')!, 'loses 1/10');
 		await click(button(/^Life Orb/, inspector()));
 		expect(member().item).toBe('Life Orb');

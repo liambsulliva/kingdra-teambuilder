@@ -163,11 +163,9 @@ function NewTeamDialog() {
 						className='h-9 rounded-md border border-line bg-bg px-3 text-base outline-none placeholder:text-muted focus:border-accent'
 					/>
 				</Field>
-				{draftMode ? (
-					<p className='text-xs text-muted'>Draft teams use the league&apos;s format. Only Pokémon on your roster can join.</p>
-				) : (
+				{draftMode ? null : (
 					<>
-						<Field label='Mode' hint='Competitive unlocks formats, EVs, IVs, natures and roles. Casual is a lighter party planner. You can switch later; nothing is lost.'>
+						<Field label='Mode'>
 							<ModeToggle value={mode} onChange={setMode} />
 						</Field>
 						<div className='flex flex-col gap-4 sm:flex-row'>
@@ -233,7 +231,7 @@ function ImportDialog({ kind }: { kind: 'team' | 'set' }) {
 			footer={
 				<>
 					<span className='flex-1 text-xs text-muted'>
-						{kind === 'team' ? 'Creates a new team. Nothing is overwritten.' : 'Replaces this member’s whole set.'}
+						{kind === 'set' && 'Replaces this member’s whole set.'}
 					</span>
 					<Button onClick={() => setDialog(null)}>Cancel</Button>
 					<Button variant='accent' icon='import' onClick={submit} disabled={!text.trim()}>
@@ -292,7 +290,7 @@ function DeleteMemberDialog() {
 				</>
 			}
 		>
-			<p className='text-base text-muted'>Are you sure you want to delete {name}? Its set will be removed from the team. This cannot be undone.</p>
+			<p className='text-base text-muted'>This can&apos;t be undone.</p>
 		</Dialog>
 	);
 }
@@ -319,7 +317,7 @@ function FixDialog() {
 			}
 		>
 			<div className='flex flex-col gap-3 text-base'>
-				<p className='text-muted'>This may be a breaking change. It edits the set, so the Pokémon may no longer play the way it was built.</p>
+				<p className='text-muted'>The fix edits the set, so it may no longer play the way it was built.</p>
 				<ul className='flex flex-col gap-1.5 rounded-md border border-line p-3'>
 					{fix?.changes.map((c) => (
 						<li key={c} className='font-mono text-sm'>

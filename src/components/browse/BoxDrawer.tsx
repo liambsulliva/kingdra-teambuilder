@@ -184,7 +184,6 @@ export function BoxDrawer() {
 								) : (
 									<p className='text-base text-muted'>Select a Pokémon to see its set.</p>
 								)}
-								<p className='text-xs text-muted'>Drag between the Box and the party. Drop on a member to swap them. Moving into a team of another generation keeps the set and flags anything illegal.</p>
 							</div>
 						</div>
 					</motion.section>

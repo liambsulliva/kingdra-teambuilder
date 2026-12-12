@@ -147,7 +147,7 @@ describe('the card for every member of every team', () => {
 		const m = t.members[0];
 		await putOnCard(t, m);
 		await click(byLabel(`Delete ${label(m)}`));
-		expect(hasText('This cannot be undone.', openDialog()!)).toBe(true);
+		expect(hasText("This can't be undone.", openDialog()!)).toBe(true);
 		await click(button('Cancel', openDialog()!));
 		await flush();
 		expect(open().members).toHaveLength(t.members.length);
@@ -250,24 +250,26 @@ describe('Smogon sets on the card', () => {
 	const solo = newTeam({ name: 'Smogon', format: 'gen9ou', members: [newSet('Garchomp', { ability: 'Rough Skin' })] });
 	beforeEach(() => start([solo]));
 
-	it('loads the only set straight away', async () => {
+	it('lists even a single set in the modal and applies it on click', async () => {
 		mockApi({ '/api/sets': () => ({ sets: { 'Stealth Rock': { item: 'Rocky Helmet', nature: 'Jolly', moves: ['Stealth Rock', ['Earthquake', 'Spikes']], evs: { hp: 252, spe: 252 }, teratypes: ['Steel', 'Fairy'] } } }) });
 		await putOnCard(solo, solo.members[0]);
 		await click(button('Load Smogon Set'));
 		await flush();
+		await click(button(/^Stealth Rock/, openDialog()!));
+		expect(openDialog()).toBeNull();
 		expect(member()).toMatchObject({ item: 'Rocky Helmet', nature: 'Jolly', ability: 'Rough Skin', moves: ['Stealth Rock', 'Earthquake'], teraType: 'Steel' });
 		expect(member().evs).toEqual({ hp: 252, atk: 0, def: 0, spa: 0, spd: 0, spe: 252 });
 		expect(lastToast()?.message).toBe('Loaded the Smogon Stealth Rock set');
 	});
 
-	it('offers a choice when there are several sets', async () => {
+	it('lists every set in a modal and closes it once one is picked', async () => {
 		mockApi({ '/api/sets': () => ({ sets: { 'Swords Dance': { moves: ['Swords Dance'] }, Scarf: { item: 'Choice Scarf', moves: ['Outrage'] } } }) });
 		await putOnCard(solo, solo.members[0]);
 		await click(button('Load Smogon Set'));
 		await flush();
-		await click(button('Scarf'));
+		await click(button(/^Scarf/, openDialog()!));
 		expect(member()).toMatchObject({ item: 'Choice Scarf', moves: ['Outrage'] });
-		expect(queryButton('Swords Dance')).toBeNull();
+		expect(openDialog()).toBeNull();
 	});
 
 	it('explains when there is no set or the request fails', async () => {
