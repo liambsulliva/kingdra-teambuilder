@@ -37,6 +37,11 @@ async function putOnCard(t: Team, index: number) {
 }
 
 const view = async (label: string) => click(byLabel(label, inspector()));
+const analysis = () => document.querySelector<HTMLElement>('section[aria-label$=" analysis"]')!;
+// the party row's button swaps the card for the team analysis
+const openAnalysis = async () => {
+	if (!s().teamAnalysis) await click(byLabel('Team analysis'));
+};
 
 // A known team for exact checks: Garchomp (Gen 9 OU), Snorlax (Gen 2 OU), Garchomp (Champions), Charizard (Gen 8 OU).
 const ou = newTeam({ name: 'Known OU', format: 'gen9ou', members: [newSet('Garchomp', { ability: 'Rough Skin', nature: 'Jolly' }), newSet('Pikachu', { ability: 'Static' })] });
@@ -169,7 +174,6 @@ describe('the tab strip', () => {
 		// Only an empty team has nobody on the card.
 		await act(() => s().createTeam({ name: 'Empty OU', format: ou.format }));
 		expect(tabs()).toEqual([
-			['Team analysis', false],
 			['Stats', true],
 			['Level', true],
 			['Ability', true],
@@ -187,17 +191,17 @@ describe('the tab strip', () => {
 
 	it('shows only the tabs a format has', async () => {
 		await putOnCard(gsc, 0);
-		expect(tabs().map(([l]) => l)).toEqual(['Team analysis', 'Stats', 'Level', 'Item', 'Moves', 'Matchups', 'Details']);
+		expect(tabs().map(([l]) => l)).toEqual(['Stats', 'Level', 'Item', 'Moves', 'Matchups', 'Details']);
 		await putOnCard(champs, 0);
-		expect(tabs().map(([l]) => l)).toEqual(['Team analysis', 'Stats', 'Ability', 'Item', 'Nature', 'Moves', 'Matchups', 'Details']);
+		expect(tabs().map(([l]) => l)).toEqual(['Stats', 'Ability', 'Item', 'Nature', 'Moves', 'Matchups', 'Details']);
 		await putOnCard(casual, 0);
-		expect(tabs().map(([l]) => l)).toEqual(['Team analysis', 'Pokédex', 'Locations', 'Ability', 'Item', 'Moves', 'Matchups']);
+		expect(tabs().map(([l]) => l)).toEqual(['Pokédex', 'Locations', 'Ability', 'Item', 'Moves', 'Matchups']);
 		expect(s().inspector).toBe('pokedex');
 	});
 
 	it('switches views from the strip', async () => {
 		await putOnCard(ou, 0);
-		for (const label of ['Level', 'Ability', 'Item', 'Nature', 'Tera', 'Moves', 'Matchups', 'Details', 'Team analysis', 'Stats']) {
+		for (const label of ['Level', 'Ability', 'Item', 'Nature', 'Tera', 'Moves', 'Matchups', 'Details', 'Stats']) {
 			await view(label);
 			expect(byLabel(label, inspector()).getAttribute('aria-pressed'), label).toBe('true');
 		}
@@ -396,11 +400,10 @@ describe('analysis', () => {
 	it('counts team weaknesses and coverage for every team in the library', async () => {
 		for (const t of lib.teams.slice(0, 12)) {
 			if (open().id !== t.id) await click(byName(`Open ${t.name}`));
-			if (s().selectedUid) await key(window, 'Escape');
-			expect(s().inspector).toBe('team');
-			expect(hasText('Weak to', inspector()), t.name).toBe(true);
-			expect(hasText('Hits super effectively', inspector()), t.name).toBe(true);
-			expect(inspector().querySelectorAll('.grid.grid-cols-3 > div').length).toBe(2 * (t.gen === 1 ? 15 : t.gen < 6 ? 17 : 18));
+			await openAnalysis();
+			expect(hasText('Weak to', analysis()), t.name).toBe(true);
+			expect(hasText('Hits super effectively', analysis()), t.name).toBe(true);
+			expect(analysis().querySelectorAll('.grid.grid-cols-3 > div').length).toBe(2 * (t.gen === 1 ? 15 : t.gen < 6 ? 17 : 18));
 		}
 	});
 
@@ -414,20 +417,21 @@ describe('analysis', () => {
 			}),
 		});
 		await click(byName(`Open ${ou.name}`));
-		expect(hasText('Checking', inspector())).toBe(true);
+		await openAnalysis();
+		expect(hasText('Checking', analysis())).toBe(true);
 		// updateSet edits members of the open team.
 		act(() => s().updateSet(g.uid, { moves: ['Earthquake', 'Spore'] }));
 		await wait(700);
-		expect(hasText('3 Issues', inspector())).toBe(true);
-		expect(hasText('Your team has a problem.', inspector())).toBe(true);
-		expect(allButtons('Fix', inspector())).toHaveLength(1);
-		await click(button('Fix', inspector()));
+		expect(hasText('3 Issues', analysis())).toBe(true);
+		expect(hasText('Your team has a problem.', analysis())).toBe(true);
+		expect(allButtons('Fix', analysis())).toHaveLength(1);
+		await click(button('Fix', analysis()));
 		await flush();
 		expect(openDialog()!.textContent).toContain('Move 2: Spore → empty');
 		await click(button('Cancel', openDialog()!));
 		await flush();
 		expect(open().members[0].moves).toContain('Spore');
-		await click(button('Fix', inspector()));
+		await click(button('Fix', analysis()));
 		await flush();
 		await click(button('Apply fix', openDialog()!));
 		expect(open().members[0].moves).toEqual(['Earthquake', '']);
@@ -450,7 +454,8 @@ describe('analysis', () => {
 		await click(byName(`Open ${casual.name}`));
 		await wait(700);
 		expect(s().validation[casual.id]).toEqual({ byMember: {}, team: [], count: 0 });
-		expect(hasText('Legality', inspector())).toBe(false);
+		await openAnalysis();
+		expect(hasText('Legality', analysis())).toBe(false);
 	});
 });
 

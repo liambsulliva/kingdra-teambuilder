@@ -51,9 +51,9 @@ export function Workspace({ empty }: { empty?: React.ReactNode } = {}) {
 					<div className='h-14' />
 				) : (
 					<div className='flex items-start gap-3'>
-						<PartyRow />
 						{/* Draft Mode has its own team tabs */}
 						{!draftMode && team.members.length > 0 && <IconButton icon='team' label='Team analysis' selected={isAnalysis} onClick={() => showTeamAnalysis(!isAnalysis)} />}
+						<PartyRow />
 					</div>
 				)}
 			</div>

@@ -234,10 +234,13 @@ describe('legality tab', () => {
 		expect(queryButton('Fix', tab)).toBeTruthy();
 	});
 
-	it('leaves Team analysis in the side panel outside Draft Mode', async () => {
+	it('offers Team analysis beside the party outside Draft Mode', async () => {
 		resetStore();
 		await renderApp();
-		expect(queryByLabel('Team analysis')).toBeTruthy();
+		useStore.getState().addMember('Garchomp');
+		await flush();
+		await click(byLabel('Team analysis'));
+		expect(queryByLabel(`${useStore.getState().library.teams[0].name} analysis`)).toBeTruthy();
 	});
 });
 
