@@ -106,7 +106,7 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 				</div>
 				<div className='flex min-w-0 flex-1 flex-col gap-2.5'>
 					{/* The name, number and species share one line, and a long name wraps inside it instead of being cut off. */}
-					<div className='flex items-end gap-x-2 [@container(min-width:400px)]:max-md:pr-[126px] [@container(min-width:400px)]:md:w-max [@container(min-width:400px)]:md:max-w-[calc(100cqw_-_243px)]'>
+					<div className='flex items-end gap-x-2 [@container(min-width:400px)]:max-md:pr-[98px] [@container(min-width:400px)]:md:w-max [@container(min-width:400px)]:md:max-w-[calc(100cqw_-_215px)]'>
 						<h2 className='min-w-0 pb-0.5 [overflow-wrap:anywhere] font-head text-[24px] font-semibold leading-7 tracking-[-0.02em] md:text-[32px] md:leading-9 [@container(min-width:400px)_and_(max-width:479px)]:md:text-[24px] [@container(min-width:400px)_and_(max-width:479px)]:md:leading-7'>{member.name || member.species}</h2>
 						<span className='shrink-0 font-mono text-2xs text-muted'>#{species?.num ?? '?'}</span>
 						{member.name && <span className='shrink-0 text-xs text-muted'>{member.species}</span>}
