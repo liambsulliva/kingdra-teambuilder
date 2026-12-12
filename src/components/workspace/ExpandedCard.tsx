@@ -228,7 +228,6 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 		<div className='absolute right-0 top-0 flex'>
 			<IconButton icon='export' label='Copy set as Showdown text' onClick={copy} />
 			<IconButton icon='import' label='Paste a Showdown set' onClick={() => setDialog('importSet')} />
-			{team.mode === 'competitive' && <IconButton icon='details' label='More details' selected={inspector === 'details'} onClick={() => setInspector('details')} />}
 			<span className='ml-2 flex'>
 				<IconButton icon='trash' label={`Delete ${member.name || member.species}`} tone='danger' tooltipAlign='end' onClick={() => setDialog('deleteMember')} />
 			</span>

@@ -235,13 +235,14 @@ describe('evolution and details', () => {
 		for (const e of ['Vaporeon', 'Jolteon', 'Flareon', 'Espeon', 'Umbreon', 'Leafeon', 'Glaceon', 'Sylveon']) expect(queryButton(e), e).toBeTruthy();
 	});
 
-	it('opens Details for competitive teams only', async () => {
+	it('leaves Details to the side panel, for competitive teams only', async () => {
 		await putOnCard(evo, evo.members[0]);
-		await click(byLabel('More details'));
+		expect(queryByLabel('More details')).toBeNull();
+		await click(byLabel('Details'));
 		expect(s().inspector).toBe('details');
 		const casual = lib.teams.find((t) => t.mode === 'casual')!;
 		await putOnCard(casual, casual.members[0]);
-		expect(queryByLabel('More details')).toBeNull();
+		expect(queryByLabel('Details')).toBeNull();
 	});
 });
 
