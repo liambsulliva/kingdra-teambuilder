@@ -4,13 +4,13 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useEffect, useState } from 'react';
 import { IconButton } from '@/components/ui/IconButton';
 import { Icon } from '@/components/ui/Icon';
-import { Button } from '@/components/ui/controls';
 import { TypeBadge } from '@/components/ui/TypeBadge';
 import { PokemonIcon, PokemonSprite } from '@/components/pokemon/PokemonIcon';
 import { defaultAbility, evolutionLine, fieldsFor, getMove, getNature, getSpecies } from '@/lib/dex';
 import { exportSet, smogonPatch, type SmogonSet } from '@/lib/showdown';
 import { supportFor, type SupportGroup } from '@/lib/support';
 import { MAX_MOVES, type PokemonSet, type Team } from '@/lib/model';
+import { SmogonSetDialog } from '@/components/workspace/SmogonSetDialog';
 import { NatureText } from '@/components/inspector/StatsView';
 import { hopAndSwap } from '@/components/motion/choreography';
 import { useIsMobile } from '@/lib/hooks';
@@ -77,10 +77,8 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 		try {
 			const res = await fetch(`/api/sets?format=${format}&species=${encodeURIComponent(member.species)}`);
 			const found = ((await res.json()).sets ?? {}) as Record<string, SmogonSet>;
-			const names = Object.keys(found);
-			if (!names.length) return toast('error', `No Smogon set for ${member.species} in this format`);
-			if (names.length === 1) applySet(names[0], found[names[0]]);
-			else setSets(found);
+			if (!Object.keys(found).length) return toast('error', `No Smogon set for ${member.species} in this format`);
+			setSets(found);
 		} catch {
 			toast('error', "Couldn't load Smogon sets");
 		}
@@ -166,18 +164,12 @@ export function ExpandedCard({ team, member }: { team: Team; member: PokemonSet 
 			{/* a wide pane keeps the Moves label, Load and Support under the details on the left, and the move cells on the right */}
 			<div className='flex flex-col gap-2 [@container(min-width:600px)]:contents card-rows:contents'>
 				<div className='flex flex-col [@container(min-width:600px)]:col-start-1 card-rows:col-start-1'>
-					{/* The set buttons follow the Load button inline and wrap back to the left edge. */}
 					<div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-2 min-h-7'>
 						<span className='text-xs text-muted'>Moves</span>
 						<button type='button' onClick={loadSmogon} className='text-xs font-medium text-muted hover:text-fg'>
 							Load Smogon Set
 						</button>
-						{sets &&
-							Object.entries(sets).map(([name, set]) => (
-								<Button key={name} className='!h-7 !px-2 !text-xs' onClick={() => applySet(name, set)}>
-									{name}
-								</Button>
-							))}
+						<SmogonSetDialog species={member.name || member.species} sets={sets} onPick={applySet} onClose={() => setSets(null)} />
 					</div>
 					{support.length > 0 && (
 						<div className='relative z-20 flex flex-wrap items-center gap-1.5 pl-2 min-h-7'>
