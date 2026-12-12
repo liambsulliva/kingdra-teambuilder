@@ -61,8 +61,6 @@ const config: Config = {
 		},
 	},
 	plugins: [
-		// card-rows stacks the card's moves in one column beside the key rows at these window widths
-		plugin(({ addVariant }) => addVariant('card-rows', ['@media (min-width: 651px) and (max-width: 965px)', '@media (min-width: 1100px) and (max-width: 1350px)'])),
 		// merged is the tablet range where the workspace folds into the right panel, the same as MERGED_QUERY
 		plugin(({ addVariant }) => addVariant('merged', '@media (min-width: 651px) and (max-width: 1100px)')),
 	],
