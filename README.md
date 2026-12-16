@@ -56,10 +56,13 @@ The bottom panel lists Pokémon from the team's tier and the tiers below it, sor
 Six color-coded bars show base and final stats, with EV and IV sliders and inputs, nature markers, a 510 EV budget (508 is the efficient cap) and Speed tiers at +1, +2 and +3 in a tooltip. Gen 1 and 2 teams get DVs and a shared Special stat. Double-click a stat to reset it.
 
 **Lossless Showdown import and export.**
-Paste Showdown text to create a new team, or paste one set onto the card to replace that member. Copy a team or a set back out the same way. Level, nickname, gender, IVs and every other field survive the round trip, and the test suite checks that on 275 sets.
+Paste Showdown text to create a new team, or paste one set onto the card to replace that member. Copy a set back out from its card, or a whole team from its Share button. Level, nickname, gender, IVs and every other field survive the round trip, and the test suite checks that on 275 sets.
 
 **Drag and drop.**
 Drag a suggestion onto the party or the card. Reorder the party, drag a member to another team (an occupied slot swaps), drop it in the Box, or release it anywhere else to remove it. Touch screens drag after a long press, and dnd-kit's keyboard sensor covers the keyboard.
+
+**A public link for any team.**
+Share a team to get a page at `/t/<slug>` that anyone can open without an account, with a preview image for chat apps. A visitor can copy the team as Showdown text or add it to their own teams. The link shows the team as it was when you shared it, until you press Update link. Links made from an account last until you stop them. Links made without one expire after 30 days and can't be changed or removed.
 
 **A shared PC Box.**
 Every team shares one Box of up to 32 boxes with 30 slots each, as in the games. Stored Pokémon keep their full sets. A Pokémon moved into a team of another generation or format keeps its set, and Kingdra flags anything that is no longer legal.
@@ -88,7 +91,7 @@ To use Kingdra, you need a current desktop or mobile browser and an internet con
 
 To run it yourself, you need:
 
-- Node.js 24 (pinned in `.nvmrc` and `package.json`)
+- Node.js 26 (pinned in `.nvmrc` and `package.json`)
 - npm
 - A MongoDB database, for account saves
 - A Clerk application, for sign-in
