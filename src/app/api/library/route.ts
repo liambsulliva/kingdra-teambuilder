@@ -37,3 +37,12 @@ export async function PUT(request: Request) {
 	await User.updateOne({ clerkUserId: userId }, { $set: { library } }, { upsert: true });
 	return NextResponse.json({ updatedAt: library.updatedAt });
 }
+
+/** Removes everything saved for the account. The account dialog calls it just before it deletes the Clerk user. */
+export async function DELETE() {
+	const { userId } = await auth();
+	if (!userId) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+	await dbConnect();
+	await User.deleteOne({ clerkUserId: userId });
+	return NextResponse.json({ deleted: true });
+}

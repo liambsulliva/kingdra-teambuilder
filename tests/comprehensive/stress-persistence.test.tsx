@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { usePersistence } from '@/lib/hooks';
+import { deleteCloudLibrary, usePersistence } from '@/lib/hooks';
 import { emptyLibrary, newSet, newTeam, normalizeLibrary, type Library } from '@/lib/model';
 import { useStore } from '@/lib/store';
 import { auth, fetchCalls, mockApi, seedLocalLibrary, setViewport } from '../helpers/env';
@@ -17,6 +17,9 @@ vi.mock('@/lib/db', () => ({
 		updateOne: async (_q: unknown, update: { $set: { library: unknown } }) => {
 			db.puts++;
 			db.doc = { ...(db.doc ?? {}), ...update.$set };
+		},
+		deleteOne: async () => {
+			db.doc = null;
 		},
 	},
 }));
@@ -53,7 +56,9 @@ beforeEach(() => {
 		'/api/library': (_url, init) =>
 			init?.method === 'PUT'
 				? route.PUT(new Request('http://localhost/api/library', { method: 'PUT', body: init.body as string }))
-				: route.GET(),
+				: init?.method === 'DELETE'
+					? route.DELETE()
+					: route.GET(),
 	});
 });
 
@@ -262,7 +267,7 @@ describe('signed-in account library', () => {
 		await renderApp();
 		// Exactly "Saved": the guest label, "Saved in this browser", would also contain it.
 		expect(document.querySelector('header [aria-live]')!.textContent).toBe('Saved');
-		expect(document.querySelector('[data-testid="user-button"]')).toBeTruthy();
+		expect(document.querySelector('header [aria-label="Account"]')).toBeTruthy();
 		s().createTeam({ name: 'Pending' });
 		await flush(1);
 		expect(hasText('Saving')).toBe(true);
@@ -282,6 +287,74 @@ describe('signed-in account library', () => {
 		await mount();
 		expect(names(s().library)).toEqual(['Team 1']);
 		expect(stored()?.teams.map((t) => t.name) ?? []).not.toContain(stress.library.teams[0].name);
+	});
+});
+
+describe('deleting the account library', () => {
+	const methods = () => fetchCalls.map((c) => c.method);
+
+	it('writes a waiting edit first, deletes, and saves nothing after it', async () => {
+		db.doc = { library: clone(stress.library) };
+		auth.isSignedIn = true;
+		await mount();
+		s().createTeam({ name: 'Last edit' });
+		await act(async () => void (await deleteCloudLibrary()));
+		// The edit was still waiting out its delay; it is written before the delete, never after.
+		expect(methods().slice(-3)).toEqual(['PUT', 'GET', 'DELETE']);
+		expect(cloud()).toBeNull();
+		s().createTeam({ name: 'After the delete' });
+		await wait(900);
+		expect(methods().at(-1)).toBe('DELETE');
+		expect(cloud()).toBeNull();
+	});
+
+	it('stops a new account\'s first load from saving after the delete', async () => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		let isFirst = true;
+		mockApi({
+			'/api/library': async (_url, init) => {
+				if (init?.method === 'DELETE') return route.DELETE();
+				if (init?.method === 'PUT') return route.PUT(new Request('http://localhost/api/library', { method: 'PUT', body: init.body as string }));
+				if (isFirst) {
+					isFirst = false;
+					await held;
+				}
+				return route.GET();
+			},
+		});
+		auth.isSignedIn = true;
+		await mount();
+		await act(async () => void (await deleteCloudLibrary()));
+		release();
+		await flush();
+		await wait(900);
+		expect(puts()).toHaveLength(0);
+		expect(cloud()).toBeNull();
+	});
+
+	it('puts the library back and saves again when the account survives', async () => {
+		db.doc = { library: clone(stress.library) };
+		auth.isSignedIn = true;
+		await mount();
+		let restore = async () => {};
+		await act(async () => void (restore = await deleteCloudLibrary()));
+		expect(cloud()).toBeNull();
+		await act(restore);
+		expect(names(cloud())).toEqual(names(stress.library));
+		s().createTeam({ name: 'Saved again' });
+		await wait(900);
+		expect(names(cloud())).toContain('Saved again');
+	});
+
+	it('deletes nothing when the library cannot be read first', async () => {
+		db.doc = { library: clone(stress.library) };
+		auth.isSignedIn = true;
+		await mount();
+		mockApi({ '/api/library': () => new Response('', { status: 500 }) });
+		await expect(deleteCloudLibrary()).rejects.toThrow('Load failed (500)');
+		expect(methods()).not.toContain('DELETE');
+		expect(names(cloud())).toEqual(names(stress.library));
 	});
 });
 

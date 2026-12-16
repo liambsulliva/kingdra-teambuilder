@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { animate, motion, useMotionValue, useTransform } from 'motion/react';
+import { animate, AnimatePresence, motion, useMotionValue, useTransform } from 'motion/react';
 import { useStore } from '@/lib/store';
+import { useReducedMotion } from '@/lib/hooks';
 
 /** A number that counts to its new value over 300 ms. */
 export function TickNumber({ value, className = '' }: { value: number; className?: string }) {
@@ -162,5 +163,122 @@ export function ElasticSlider({
 				/>
 			</motion.div>
 		</div>
+	);
+}
+
+const SWAP_SLIDE = 24;
+const SWAP_SPRING = { type: 'spring', stiffness: 520, damping: 38 } as const;
+const SWAP_EASE = [0.22, 1, 0.36, 1] as const;
+
+/**
+ * Swaps one view for another in place. The old view slides out as the new one slides in from the side `dir` points
+ * to, and the box springs to the new height. With reduced motion the views cut.
+ */
+export function ViewSwap({ id, dir = 1, children }: { id: string; dir?: 1 | -1; children: React.ReactNode }) {
+	const inner = useRef<HTMLDivElement>(null);
+	const reduced = useReducedMotion();
+	const [height, setHeight] = useState<number | null>(null);
+	useEffect(() => {
+		const el = inner.current;
+		if (!el) return;
+		const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, []);
+	const slide = reduced ? 0 : SWAP_SLIDE;
+	return (
+		// The 4 px of padding keeps focus rings and the digit pop inside the clip. The 16 px below is for a form that
+		// grows a row: the height follows a few pixels behind, and the last row must not be cut while it catches up.
+		<motion.div
+			className='-m-1 -mb-4 overflow-hidden'
+			initial={false}
+			animate={height === null ? undefined : { height }}
+			transition={reduced ? { duration: 0 } : SWAP_SPRING}
+		>
+			<div ref={inner} className='relative p-1 pb-4'>
+				<AnimatePresence mode='popLayout' initial={false} custom={dir}>
+					<motion.div
+						key={id}
+						custom={dir}
+						variants={{
+							enter: (d: number) => ({ opacity: 0, x: d * slide }),
+							rest: { opacity: 1, x: 0 },
+							exit: (d: number) => ({ opacity: 0, x: -d * slide }),
+						}}
+						initial='enter'
+						animate='rest'
+						exit='exit'
+						transition={{ duration: reduced ? 0 : 0.22, ease: SWAP_EASE }}
+					>
+						{children}
+					</motion.div>
+				</AnimatePresence>
+			</div>
+		</motion.div>
+	);
+}
+
+/**
+ * Words that change in place, as a button's label does when one form turns into another. The old words lift out
+ * while the new ones rise in, and the width follows on ViewSwap's spring, so what sits beside them glides.
+ */
+export function SwapText({ children }: { children: string }) {
+	const inner = useRef<HTMLSpanElement>(null);
+	const reduced = useReducedMotion();
+	const [width, setWidth] = useState<number | null>(null);
+	useEffect(() => {
+		const el = inner.current;
+		if (!el) return;
+		const observer = new ResizeObserver(() => setWidth(el.offsetWidth));
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, []);
+	const lift = reduced ? 0 : 8;
+	return (
+		<motion.span
+			className='inline-flex overflow-hidden'
+			initial={false}
+			animate={width === null ? undefined : { width }}
+			transition={reduced ? { duration: 0 } : SWAP_SPRING}
+		>
+			<span ref={inner} className='relative inline-block whitespace-nowrap'>
+				<AnimatePresence mode='popLayout' initial={false}>
+					<motion.span
+						key={children}
+						className='inline-block'
+						initial={{ opacity: 0, y: lift }}
+						animate={{ opacity: 1, y: 0 }}
+						exit={{ opacity: 0, y: -lift }}
+						transition={{ duration: reduced ? 0 : 0.22, ease: SWAP_EASE }}
+					>
+						{children}
+					</motion.span>
+				</AnimatePresence>
+			</span>
+		</motion.span>
+	);
+}
+
+/**
+ * A detail only some states of a form have, such as a hint under a field. It fades as `show` flips; with `grow` it
+ * also opens and closes its own height, so the rows under it glide and don't jump.
+ */
+export function Reveal({ show, grow = false, className = '', children }: { show: boolean; grow?: boolean; className?: string; children: React.ReactNode }) {
+	const reduced = useReducedMotion();
+	const shut = grow ? { opacity: 0, height: 0 } : { opacity: 0 };
+	return (
+		<AnimatePresence initial={false}>
+			{show && (
+				<motion.div
+					className={`${grow ? 'overflow-hidden' : ''} ${className}`}
+					initial={shut}
+					animate={grow ? { opacity: 1, height: 'auto' } : { opacity: 1 }}
+					exit={shut}
+					transition={{ duration: reduced ? 0 : 0.22, ease: SWAP_EASE }}
+				>
+					{children}
+				</motion.div>
+			)}
+		</AnimatePresence>
 	);
 }
