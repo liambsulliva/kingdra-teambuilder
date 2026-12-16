@@ -1,4 +1,5 @@
 import { Dex } from '@pkmn/dex';
+import { formatInfo } from './dex';
 import {
 	MAX_TEAM_SIZE,
 	normalizeSet,
@@ -51,14 +52,21 @@ type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
+// joiners and the emoji selector stay, because emoji and some scripts need them
+const INVISIBLE =
+	/(?![\u{200c}\u{200d}\u{fe0f}])[\p{Default_Ignorable_Code_Point}\p{Cs}\u{2800}\u{fff9}-\u{fffb}]/gu;
+const STACKED_MARKS = /[\p{M}\u{200c}\u{200d}]{4,}/gu;
+const STRAY_JOINERS = /(?<!\S)[\u{200c}\u{200d}\u{fe0f}]+/gu;
+
 //* strips control, invisible and text direction characters, plus stacks of combining marks
 const cleanText = (value: unknown, max: number) => {
 	if (typeof value !== 'string') return '';
 	return value
 		.slice(0, max * 20)
 		.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
-		.replace(/[­؜᠎​‎‏‪-‮⁠-⁯﻿]/g, '')
-		.replace(/\p{M}{3,}/gu, '')
+		.replace(INVISIBLE, '')
+		.replace(STACKED_MARKS, '')
+		.replace(STRAY_JOINERS, '')
 		.replace(/\s+/g, ' ')
 		.trim()
 		.slice(0, max)
@@ -128,9 +136,9 @@ const sanitizeFormat = (format: unknown, gen: number) => {
 	// a Showdown backup can name a format like gen9ou-box
 	const id =
 		typeof format === 'string'
-			? format.match(/^gen(\d)[a-z0-9]{1,40}(?![a-z0-9])/)
-			: null;
-	return id && Number(id[1]) === gen ? id[0] : `gen${gen}ou`;
+			? format.match(/^gen\d[a-z0-9]+/)?.[0]
+			: undefined;
+	return id && formatInfo(id, gen) ? id : `gen${gen}ou`;
 };
 
 //* rebuilds a team from known fields only, because visitors see whatever comes out

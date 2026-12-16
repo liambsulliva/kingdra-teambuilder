@@ -131,15 +131,38 @@ describe('sanitizeTeam on hostile input', () => {
 
 	it('cleans and clamps names', () => {
 		expect(sanitizeTeam(team({ name: 'x'.repeat(500) }))!.name).toHaveLength(60);
-		expect(sanitizeTeam(team({ name: '\u0000 ​‮' }))!.name).toBe('Untitled team');
+		expect(sanitizeTeam(team({ name: '\u0000 \u{200b}\u{202e}' }))!.name).toBe('Untitled team');
 		expect(sanitizeTeam(team({ name: { toString: 1 } }))!.name).toBe('Untitled team');
 		expect(member({ name: 'y'.repeat(500) }).name).toHaveLength(18);
-		expect(member({ name: 'a\r\nAbility: Moody b' }).name).toBe('a Ability: Moody b');
-		expect(member({ name: '‮evil⁦' }).name).toBe('evil');
+		expect(member({ name: 'a\r\nAbility: Moody\u{2028}b' }).name).toBe('a Ability: Moody b');
+		expect(member({ name: '\u{202e}evil\u{2066}' }).name).toBe('evil');
 		expect(member({ name: `${'a'.repeat(17)}😀` }).name).toBe('a'.repeat(17));
 		expect(member({ name: `z${'̵'.repeat(400)}` }).name).toBe('z');
-		expect(member({ name: 'Zoë 👩‍🚀 ピカ' }).name).toBe('Zoë 👩‍🚀 ピカ');
+		expect(member({ name: 'Zoë 👩\u{200d}🚀 ピカ' }).name).toBe('Zoë 👩\u{200d}🚀 ピカ');
 		expect(member({ name: 12 }).name).toBe('');
+	});
+
+	it.each([0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x17b4, 0x180e, 0x200b, 0x200c, 0x200d, 0x200e, 0x202e, 0x2066, 0x2800, 0x3164, 0xfe0f, 0xfeff, 0xffa0, 0xfff9, 0xfffb, 0xe0001, 0xe0041])('removes hidden text written with character %i', (code) => {
+		const hidden = String.fromCodePoint(code).repeat(5);
+		expect(sanitizeTeam(team({ name: hidden }))!.name).toBe('Untitled team');
+		expect(sanitizeTeam(team({ name: String.fromCodePoint(code) }))!.name).toBe('Untitled team');
+		expect(member({ name: `${hidden} ${hidden}` }).name).toBe('');
+		expect(member({ name: `a${hidden}b` }).name.replace(/\s/g, '')).toBe('ab');
+	});
+
+	it.each(['\u{2764}\u{fe0f}\u{200d}\u{1f525}', '\u{1f469}\u{200d}\u{1f680} Ace', '\u{645}\u{6cc}\u{200c}\u{62e}\u{648}\u{627}\u{647}\u{645}', '피카츄', 'पिकाचू', 'ปิกาจู'])('keeps %s as typed', (name) => {
+		expect(member({ name }).name).toBe(name);
+	});
+
+	it('gives the same name on a second pass, whatever goes in', () => {
+		const parts = [0x61, 0x62, 0x20, 0x1f600, 0x200d, 0x200c, 0xfe0f, 0x301, 0x335, 0x3164, 0, 0xd800, 0xdc00, 0xa0, 0x202e, 0xe0041].map((code) => String.fromCodePoint(code));
+		let seed = 1;
+		const next = () => (seed = (seed * 16807) % 2147483647);
+		Array.from({ length: 20_000 }, () => Array.from({ length: next() % 40 }, () => parts[next() % parts.length]).join('')).forEach((name) => {
+			const once = member({ name }).name;
+			expect(once.length).toBeLessThanOrEqual(18);
+			expect(member({ name: once }).name, JSON.stringify(name)).toBe(once);
+		});
 	});
 
 	it('keeps six members after dropping unknown ones', () => {
@@ -154,7 +177,10 @@ describe('sanitizeTeam on hostile input', () => {
 
 	it.each([
 		['gen9ou', 9, 'gen9ou'],
-		['gen9vgc2024regg', 9, 'gen9vgc2024regg'],
+		['gen9vgc2024regg', 9, 'gen9ou'],
+		['gen9visitevilexampledotcomforfreepokemon', 9, 'gen9ou'],
+		['gen9championsdraft', 9, 'gen9championsdraft'],
+		['gen8championsdraft', 8, 'gen8ou'],
 		['gen9ou-box', 9, 'gen9ou'],
 		['gen8ou', 9, 'gen9ou'],
 		['gen9', 9, 'gen9ou'],

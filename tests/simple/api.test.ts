@@ -78,6 +78,10 @@ vi.mock('@/lib/db', () => ({
 			breakable('Share.updateMany');
 			matching(query).forEach((s) => change(s, update));
 		},
+		deleteMany: async (query: Record<string, unknown>) => {
+			const found = matching(query);
+			server.shares = server.shares.filter((s) => !found.includes(s));
+		},
 		findOneAndDelete: (query: Record<string, unknown>) => ({
 			lean: async () => {
 				const share = matching(query)[0] ?? null;
@@ -267,6 +271,29 @@ describe('/api/shares', () => {
 		expect(server.shares).toHaveLength(100);
 	});
 
+	it('holds the cap when one account sends many teams at once', async () => {
+		const sendAll = (count: number) => Promise.all(Array.from({ length: count }, async (_, i) => (await create(rain({ id: `burst${i}` }))).status));
+		const burst = await sendAll(250);
+		expect(new Set([...burst, 200, 409])).toEqual(new Set([200, 409]));
+		expect(burst.filter((status) => status === 200)).toHaveLength(server.shares.length);
+		expect(server.shares.length).toBeLessThanOrEqual(100);
+		server.shares = [];
+		for (let i = 0; i < 100; i++) expect((await create(rain({ id: `t${i}` }))).status).toBe(200);
+		expect(await sendAll(5)).toEqual([409, 409, 409, 409, 409]);
+		expect(server.shares).toHaveLength(100);
+	});
+
+	it('answers 400 when the upload breaks off', async () => {
+		const { slug } = await createLink();
+		const init = (method: string) => {
+			let pulls = 0;
+			const body = new ReadableStream({ pull: (controller) => (pulls++ ? controller.error(new Error('aborted')) : controller.enqueue(new TextEncoder().encode('{"team":'))) });
+			return { method, body, duplex: 'half' } as RequestInit;
+		};
+		expect((await shares.POST(req('/api/shares', init('POST')))).status).toBe(400);
+		expect((await share.PUT(req('/api/shares/x', init('PUT')), at(slug))).status).toBe(400);
+	});
+
 	it('refuses a bad body before touching the database', async () => {
 		const bodies = ['{not json', 'null', '[]', '{}', { team: null }, { team: rain({ members: [] }) }, { team: rain(), pad: 'x'.repeat(70_000) }];
 		for (const body of bodies) expect((await shares.POST(send('POST', body))).status, JSON.stringify(body).slice(0, 40)).toBe(400);
@@ -419,6 +446,16 @@ describe('/api/shares', () => {
 		it('does not count hidden links toward the cap', async () => {
 			server.shares = Array.from({ length: 100 }, (_, i) => ({ slug: `slug${i}`, ownerId: 'user_1', teamId: `t${i}`, team: rain(), updatedAt: new Date(), deletedAt: new Date() }));
 			expect((await create()).status).toBe(200);
+		});
+
+		it('never collects more than 100 links by deleting and saving over and over', async () => {
+			for (const round of [1, 2, 3]) {
+				for (let i = 0; i < 100; i++) expect((await create(rain({ id: `r${round}-${i}` }))).status).toBe(200);
+				expect(server.shares).toHaveLength(100);
+				await library.DELETE();
+			}
+			await saveLibrary();
+			expect(await listed()).toHaveLength(100);
 		});
 
 		it.each(['Share.updateMany', 'User.deleteOne'])('answers 500 when %s fails, clears the pages, and finishes on a second try', async (call) => {

@@ -108,6 +108,16 @@ const replaceTeam = async (
 	return toLink({ ...before, team, updatedAt });
 };
 
+//* checks again after a save, because requests that arrive together all pass the first check
+const isOverCap = async (ownerId: string) => {
+	if ((await Share.countDocuments({ ownerId, ...LIVE })) > MAX_ACCOUNT_LINKS)
+		return true;
+	// makes room by dropping hidden links, so bringing them back can't pass the cap either
+	if ((await Share.countDocuments({ ownerId })) > MAX_ACCOUNT_LINKS)
+		await Share.deleteMany({ ownerId, ...HIDDEN });
+	return false;
+};
+
 //* returns null when the account has no links left
 export const createAccountLink = async (
 	ownerId: string,
@@ -122,7 +132,11 @@ export const createAccountLink = async (
 		{ ownerId, teamId: team.id, ...HIDDEN },
 		team
 	);
-	return shown ?? insertShare({ ownerId, teamId: team.id, team });
+	const created =
+		shown ?? (await insertShare({ ownerId, teamId: team.id, team }));
+	if (!(await isOverCap(ownerId))) return created;
+	await deleteLink(ownerId, created.slug);
+	return null;
 };
 
 //* returns the part of an address one visitor can't change, which is the first half of an IPv6 address
