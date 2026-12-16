@@ -15,6 +15,9 @@ vi.mock('@clerk/nextjs', () => ({
 	useClerk: () => ({ signOut: clerk.signOut, setActive: clerk.setActive }),
 }));
 
+const library = vi.hoisted(() => ({ remove: vi.fn(), restore: vi.fn() }));
+vi.mock('@/lib/hooks', () => ({ deleteCloudLibrary: library.remove }));
+
 const external = (
 	provider: string,
 	emailAddress = `${provider}@example.com`
@@ -69,6 +72,8 @@ beforeEach(() => {
 	clerk.user = undefined;
 	clerk.signOut.mockReset().mockResolvedValue(undefined);
 	clerk.setActive.mockReset().mockResolvedValue(undefined);
+	library.restore.mockReset().mockResolvedValue(undefined);
+	library.remove.mockReset().mockResolvedValue(library.restore);
 	root = createRoot(document.createElement('div'));
 });
 
@@ -279,12 +284,33 @@ describe('disconnect', () => {
 });
 
 describe('deleteAccount', () => {
-	it('deletes the user, then ends the session', async () => {
+	it('deletes the saved teams, then the user, then ends the session', async () => {
+		const order: string[] = [];
+		library.remove.mockImplementation(async () => {
+			order.push('library');
+			return library.restore;
+		});
+		const user = signIn({ delete: vi.fn(async () => void order.push('user')) });
+		mount();
+		await run((a) => a.deleteAccount());
+		expect(order).toEqual(['library', 'user']);
+		expect(user.delete).toHaveBeenCalledOnce();
+		expect(library.restore).not.toHaveBeenCalled();
+		expect(clerk.setActive).toHaveBeenCalledWith({ session: null });
+	});
+
+	it('keeps the user when the saved teams cannot be deleted', async () => {
+		library.remove.mockRejectedValue(new Error('Delete failed (500)'));
 		const user = signIn();
 		mount();
 		await run((a) => a.deleteAccount());
-		expect(user.delete).toHaveBeenCalledOnce();
-		expect(clerk.setActive).toHaveBeenCalledWith({ session: null });
+		expect(user.delete).not.toHaveBeenCalled();
+		expect(clerk.setActive).not.toHaveBeenCalled();
+		expect(account).toMatchObject({
+			busy: null,
+			error: AUTH_ERRORS.offline,
+			failures: 1,
+		});
 	});
 
 	it('refuses when the instance has deletion off', async () => {
@@ -292,6 +318,7 @@ describe('deleteAccount', () => {
 		mount();
 		expect(account!.canDelete).toBe(false);
 		await run((a) => a.deleteAccount());
+		expect(library.remove).not.toHaveBeenCalled();
 		expect(user.delete).not.toHaveBeenCalled();
 		expect(clerk.setActive).not.toHaveBeenCalled();
 		expect(account).toMatchObject({
@@ -301,7 +328,7 @@ describe('deleteAccount', () => {
 		});
 	});
 
-	it('keeps the session when the delete fails', async () => {
+	it('puts the saved teams back and keeps the session when Clerk refuses the delete', async () => {
 		signIn({
 			delete: vi
 				.fn()
@@ -311,6 +338,7 @@ describe('deleteAccount', () => {
 		});
 		mount();
 		await run((a) => a.deleteAccount());
+		expect(library.restore).toHaveBeenCalledOnce();
 		expect(clerk.setActive).not.toHaveBeenCalled();
 		expect(account).toMatchObject({
 			error: 'Deletion is blocked.',
@@ -323,6 +351,7 @@ describe('deleteAccount', () => {
 		const user = signIn();
 		mount();
 		await run((a) => a.deleteAccount());
+		expect(library.remove).not.toHaveBeenCalled();
 		expect(user.delete).not.toHaveBeenCalled();
 		expect(account!.error).toBe(AUTH_ERRORS.offline);
 	});

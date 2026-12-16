@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useClerk, useUser } from '@clerk/nextjs';
 import { isClerkAPIResponseError } from '@clerk/nextjs/errors';
+import { deleteCloudLibrary } from '@/lib/hooks';
 import {
 	AUTH_ERRORS,
 	type AccountBusy,
@@ -153,7 +154,14 @@ export const useClerkAccount: UseAccount = () => {
 				return;
 			}
 			await finish('delete', async () => {
-				await user.delete();
+				// the saved teams go first, because the route needs the session that deleting the user ends
+				const restore = await deleteCloudLibrary();
+				try {
+					await user.delete();
+				} catch (refused) {
+					await restore();
+					throw refused;
+				}
 				await setActive({ session: null });
 			});
 		},
