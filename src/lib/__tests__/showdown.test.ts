@@ -32,6 +32,20 @@ describe('Showdown text', () => {
 		expect(skipped).toEqual(['NotAPokemon']);
 	});
 
+	it('skips names that are only keys every object has', () => {
+		const keys = [...Object.getOwnPropertyNames(Object.prototype), 'prototype'];
+		const text = [...keys, 'Mew'].map((name) => `${name}\n- Tackle`).join('\n\n');
+		const { teams, skipped } = importTeams(text, { mode: 'competitive', gen: 9, format: 'gen9ou' });
+		expect(teams[0].members.map((m) => m.species)).toEqual(['Mew']);
+		expect(skipped).toEqual(keys);
+		expect(importSet('constructor')).toBeNull();
+		expect(importSet('Nick (constructor) @ Leftovers')).toBeNull();
+	});
+
+	it('still imports species with unusual dex numbers', () => {
+		['MissingNo.', 'Syclant', 'Pokestar Smeargle'].forEach((name) => expect(importSet(name)?.species).toBe(name));
+	});
+
 	it('caps an imported team at six members', () => {
 		const seven = Array.from({ length: 7 }, () => 'Pikachu\n- Thunderbolt').join('\n\n');
 		const { teams, skipped } = importTeams(seven, { mode: 'competitive', gen: 9, format: 'gen9ou' });
