@@ -58,3 +58,36 @@ describe('Clerk Frontend API proxy', () => {
 		expect(upstream).not.toHaveBeenCalled();
 	});
 });
+
+describe('signed-out requests to the share API', () => {
+	// Guests create links, so Clerk must hand the request on to the route: no handshake redirect, no 401.
+	it.each([
+		['live keys', 'pk_live_Y2xlcmsuZXhhbXBsZS5jb20k', 'sk_live_fake'],
+		['development keys', 'pk_test_Y2xlcmsuZXhhbXBsZS5jb20k', 'sk_test_fake'],
+	])('reach the route with %s', async (_name, publishableKey, secretKey) => {
+		vi.resetModules();
+		vi.stubEnv('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', publishableKey);
+		vi.stubEnv('CLERK_SECRET_KEY', secretKey);
+		const { default: guestProxy } = await import('@/proxy');
+		const upstream = vi.fn<Upstream>(async () => new Response('{}'));
+		vi.stubGlobal('fetch', upstream);
+
+		const res = await run(guestProxy, 'https://kingdra.vercel.app/api/shares', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: '{"team":{}}',
+		});
+
+		expect(res?.status).toBe(200);
+		// Clerk passes a request on by rewriting it to its own address with the auth state attached.
+		expect(res?.headers.get('x-middleware-rewrite')).toBe('https://kingdra.vercel.app/api/shares');
+		expect(res?.headers.get('x-clerk-auth-status')).toBe('signed-out');
+		expect(res?.headers.get('location')).toBeNull();
+		expect(upstream).not.toHaveBeenCalled();
+	});
+
+	it('are matched by the proxy, and share pages are not', () => {
+		expect(config.matcher.some((m) => new RegExp(`^${m}$`).test('/api/shares'))).toBe(true);
+		expect(config.matcher.some((m) => new RegExp(`^${m}$`).test('/t/abcDEF1234'))).toBe(false);
+	});
+});

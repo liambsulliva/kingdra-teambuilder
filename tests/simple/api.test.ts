@@ -1,15 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyLibrary, newSet, newTeam } from '@/lib/model';
+import { teamHash } from '@/lib/share';
 import { mockApi } from '../helpers/env';
+
+type ShareRecord = { slug: string; ownerId?: string; teamId: string; team: unknown; updatedAt: Date; expiresAt?: Date };
 
 const server = vi.hoisted(() => ({
 	userId: 'user_1' as string | null,
 	doc: null as Record<string, unknown> | null,
 	updates: [] as unknown[],
 	connects: 0,
+	shares: [] as ShareRecord[],
+	limits: new Map<string, { count: number; expiresAt: Date }>(),
+	slugTaken: 0,
+	revalidated: [] as string[],
 }));
 
 vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: server.userId }) }));
+vi.mock('next/cache', () => ({ revalidatePath: (path: string) => server.revalidated.push(path) }));
+const matching = (query: Record<string, unknown>) => server.shares.filter((s) => Object.entries(query).every(([k, v]) => s[k as keyof ShareRecord] === v));
 vi.mock('@/lib/db', () => ({
 	default: async () => {
 		server.connects++;
@@ -21,11 +30,53 @@ vi.mock('@/lib/db', () => ({
 			server.doc = { ...(server.doc ?? {}), ...update.$set };
 		},
 	},
+	// Keeps the unique indexes of the real collection: one per slug, one per owner and team.
+	Share: {
+		findOne: (query: Record<string, unknown>) => ({ lean: async () => matching(query)[0] ?? null }),
+		find: (query: Record<string, unknown>) => ({ lean: async () => matching(query) }),
+		exists: async (query: Record<string, unknown>) => matching(query)[0] ?? null,
+		countDocuments: async (query: Record<string, unknown>) => matching(query).length,
+		create: async (fields: ShareRecord) => {
+			const isTaken = server.slugTaken-- > 0 || (fields.ownerId && matching({ ownerId: fields.ownerId, teamId: fields.teamId }).length);
+			if (isTaken) throw Object.assign(new Error('E11000'), { code: 11000 });
+			const share = { ...fields, updatedAt: new Date() };
+			server.shares.push(share);
+			return share;
+		},
+		findOneAndUpdate: (query: Record<string, unknown>, update: { $set: Partial<ShareRecord> }) => ({
+			lean: async () => {
+				const share = matching(query)[0];
+				if (!share) return null;
+				const before = { ...share };
+				Object.assign(share, update.$set);
+				return before;
+			},
+		}),
+		findOneAndDelete: (query: Record<string, unknown>) => ({
+			lean: async () => {
+				const share = matching(query)[0] ?? null;
+				server.shares = server.shares.filter((s) => s !== share);
+				return share;
+			},
+		}),
+	},
+	ShareLimit: {
+		findOneAndUpdate: ({ _id }: { _id: string }, update: { $setOnInsert: { expiresAt: Date } }) => ({
+			lean: async () => {
+				const limit = server.limits.get(_id) ?? { count: 0, ...update.$setOnInsert };
+				limit.count++;
+				server.limits.set(_id, limit);
+				return limit;
+			},
+		}),
+	},
 }));
 
 import * as library from '@/app/api/library/route';
 import * as roles from '@/app/api/roles/route';
 import * as sets from '@/app/api/sets/route';
+import * as shares from '@/app/api/shares/route';
+import * as share from '@/app/api/shares/[slug]/route';
 import * as suggestions from '@/app/api/suggestions/route';
 import * as validate from '@/app/api/validate/route';
 
@@ -37,6 +88,16 @@ beforeEach(() => {
 	server.doc = null;
 	server.updates = [];
 	server.connects = 0;
+	server.shares = [];
+	server.limits.clear();
+	server.slugTaken = 0;
+	server.revalidated = [];
+	vi.stubEnv('CLERK_SECRET_KEY', 'sk_test_secret');
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllEnvs();
 });
 
 describe('/api/library', () => {
@@ -97,6 +158,211 @@ describe('/api/library', () => {
 	// Known issue: `body.library` is read off a null body, so the route throws instead of answering 400.
 	it.fails('rejects a JSON null body', async () => {
 		expect((await put('null')).status).toBe(400);
+	});
+});
+
+describe('/api/shares', () => {
+	const rain = (patch: object = {}) => newTeam({ id: 'rain', name: 'Rain', members: [newSet('Kingdra', { uid: 'u1' })], ...patch });
+	const send = (method: string, body: unknown, headers?: HeadersInit) =>
+		req('/api/shares', { method, headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
+	const create = (team: unknown = rain(), ip = '203.0.113.7') => shares.POST(send('POST', { team }, { 'x-forwarded-for': ip }));
+	const at = (slug: string) => ({ params: Promise.resolve({ slug }) });
+	const read = (slug: string) => share.GET(req('/api/shares/x'), at(slug));
+	const update = (slug: string, team: unknown = rain()) => share.PUT(send('PUT', { team }), at(slug));
+	const remove = (slug: string) => share.DELETE(req('/api/shares/x', { method: 'DELETE' }), at(slug));
+	const createLink = async (team?: unknown, ip?: string) => (await (await create(team, ip)).json()).link;
+
+	it('refuses to list, update or delete while signed out', async () => {
+		const { slug } = await createLink();
+		const connects = server.connects;
+		server.userId = null;
+		expect((await shares.GET()).status).toBe(401);
+		expect((await update(slug, rain({ name: 'Sun' }))).status).toBe(401);
+		expect((await remove(slug)).status).toBe(401);
+		expect(server.connects).toBe(connects);
+		expect(server.shares).toHaveLength(1);
+	});
+
+	it('creates an account link that never expires', async () => {
+		const res = await create();
+		expect(res.status).toBe(200);
+		const { link } = await res.json();
+		expect(link).toEqual({ slug: expect.stringMatching(/^[0-9A-Za-z]{10}$/), teamId: 'rain', updatedAt: expect.any(Number), hash: teamHash(rain()) });
+		expect(server.shares[0]).toMatchObject({ ownerId: 'user_1', teamId: 'rain' });
+		expect(server.limits.size).toBe(0);
+		expect((await (await shares.GET()).json()).links).toEqual([link]);
+	});
+
+	it('returns the same link, unchanged, when the team is shared again', async () => {
+		const first = await createLink();
+		expect(await createLink(rain({ name: 'Edited' }))).toEqual(first);
+		expect(server.shares).toHaveLength(1);
+	});
+
+	it('gives two presses at once the same link', async () => {
+		const [a, b] = await Promise.all([createLink(), createLink()]);
+		expect(a).toEqual(b);
+		expect(server.shares).toHaveLength(1);
+	});
+
+	it('picks another slug when one is taken', async () => {
+		server.slugTaken = 2;
+		expect((await create()).status).toBe(200);
+	});
+
+	it('lists only the links of the account', async () => {
+		await create();
+		server.userId = 'user_2';
+		expect((await (await shares.GET()).json()).links).toEqual([]);
+	});
+
+	it('stops at 100 links, but still returns an existing one', async () => {
+		server.shares = Array.from({ length: 100 }, (_, i) => ({ slug: `slug${i}`, ownerId: 'user_1', teamId: `t${i}`, team: rain(), updatedAt: new Date() }));
+		expect((await create()).status).toBe(409);
+		expect((await create(rain({ id: 't5' }))).status).toBe(200);
+		expect(server.shares).toHaveLength(100);
+	});
+
+	it('refuses a bad body before touching the database', async () => {
+		const bodies = ['{not json', 'null', '[]', '{}', { team: null }, { team: rain({ members: [] }) }, { team: rain(), pad: 'x'.repeat(70_000) }];
+		for (const body of bodies) expect((await shares.POST(send('POST', body))).status, JSON.stringify(body).slice(0, 40)).toBe(400);
+		expect((await shares.POST(req('/api/shares', { method: 'POST' }))).status).toBe(400);
+		expect(server.connects).toBe(0);
+	});
+
+	it('stops reading a body that never ends', async () => {
+		let pulls = 0;
+		const body = new ReadableStream({
+			pull: (controller) => {
+				pulls++;
+				controller.enqueue(new Uint8Array(16 * 1024));
+			},
+		});
+		expect((await shares.POST(req('/api/shares', { method: 'POST', body, duplex: 'half' } as RequestInit))).status).toBe(400);
+		expect(pulls).toBeLessThan(10);
+	});
+
+	it('stores only known fields', async () => {
+		await create({ ...rain(), ownerId: 'user_9', evil: '<script>' });
+		expect(server.shares[0].team).toEqual(rain());
+		expect(server.shares[0].ownerId).toBe('user_1');
+	});
+
+	it('shows a link to anyone, without its owner', async () => {
+		const { slug, updatedAt } = await createLink();
+		server.userId = null;
+		expect(await (await read(slug)).json()).toEqual({ slug, team: rain(), updatedAt });
+	});
+
+	it('lets the owner update and delete a link, and refreshes its page and old image', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: 1000 });
+		const { slug, hash } = await createLink();
+		const paths = (updatedAt: number) => [`/t/${slug}`, `/t/${slug}/opengraph-image/${updatedAt}`];
+		vi.setSystemTime(2000);
+		const res = await update(slug, rain({ name: 'Sun' }));
+		const { link } = await res.json();
+		expect(link).toMatchObject({ slug, hash: teamHash(rain({ name: 'Sun' })) });
+		expect(link.hash).not.toBe(hash);
+		expect(link.updatedAt).toBe(2000);
+		expect((await (await read(slug)).json()).team.name).toBe('Sun');
+		expect(server.revalidated).toEqual(paths(1000));
+		vi.setSystemTime(3000);
+		expect((await remove(slug)).status).toBe(204);
+		expect((await read(slug)).status).toBe(404);
+		expect(server.revalidated).toEqual([...paths(1000), ...paths(2000)]);
+	});
+
+	it('refuses an update with a different team or no team', async () => {
+		const { slug } = await createLink();
+		expect((await update(slug, rain({ id: 'other' }))).status).toBe(400);
+		expect((await update(slug, null)).status).toBe(400);
+		expect(server.shares[0].team).toEqual(rain());
+		expect(server.revalidated).toEqual([]);
+	});
+
+	it("refuses to update or delete someone else's link", async () => {
+		const { slug } = await createLink();
+		server.userId = 'user_2';
+		expect((await update(slug, rain({ name: 'Mine now' }))).status).toBe(403);
+		expect((await remove(slug)).status).toBe(403);
+		expect(server.shares[0].team).toEqual(rain());
+		expect(server.revalidated).toEqual([]);
+	});
+
+	it('answers 404 for an unknown slug', async () => {
+		for (const res of [await read('abcDEF1234'), await update('abcDEF1234'), await remove('abcDEF1234')]) expect(res.status).toBe(404);
+	});
+
+	it('answers 404 for a bad slug without touching the database', async () => {
+		for (const slug of ['short', 'abcDEF12345', '../abcDEF1', '$ne'])
+			for (const res of [await read(slug), await update(slug), await remove(slug)]) expect(res.status).toBe(404);
+		expect(server.connects).toBe(0);
+	});
+
+	describe('as a guest', () => {
+		beforeEach(() => {
+			server.userId = null;
+			vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T10:00:00Z') });
+		});
+		const DAY = 86_400_000;
+
+		it('creates a new link every time, each good for 30 days', async () => {
+			const [a, b] = [await createLink(), await createLink()];
+			expect(a.slug).not.toBe(b.slug);
+			expect(a.expiresAt).toBe(Date.now() + 30 * DAY);
+			expect(server.shares.every((s) => !('ownerId' in s))).toBe(true);
+			expect(await (await read(a.slug)).json()).toMatchObject({ team: rain(), expiresAt: a.expiresAt });
+		});
+
+		it('hides a link once it expires, even before the database drops it', async () => {
+			const { slug, expiresAt } = await createLink();
+			vi.setSystemTime(expiresAt - 1);
+			expect((await read(slug)).status).toBe(200);
+			vi.setSystemTime(expiresAt);
+			expect((await read(slug)).status).toBe(404);
+			expect(server.shares).toHaveLength(1);
+		});
+
+		it('lets no account update or delete a guest link', async () => {
+			const { slug } = await createLink();
+			server.userId = 'user_1';
+			expect((await update(slug)).status).toBe(403);
+			expect((await remove(slug)).status).toBe(403);
+			expect(server.shares).toHaveLength(1);
+		});
+
+		it('allows 10 links an hour per address', async () => {
+			for (let i = 0; i < 10; i++) expect((await create()).status).toBe(200);
+			expect((await create()).status).toBe(429);
+			expect((await create(rain(), '198.51.100.4')).status).toBe(200);
+			expect(server.shares).toHaveLength(11);
+			vi.setSystemTime(Date.now() + DAY / 24);
+			expect((await create()).status).toBe(200);
+		});
+
+		it('allows 40 links a day per address', async () => {
+			let made = 0;
+			for (let hour = 0; hour < 6; hour++) {
+				for (let i = 0; i < 12; i++) if ((await create()).status === 200) made++;
+				vi.setSystemTime(Date.now() + DAY / 24);
+			}
+			expect(made).toBe(40);
+			vi.setSystemTime(Date.now() + DAY);
+			expect((await create()).status).toBe(200);
+		});
+
+		it('stores no address, and drops each count when its period ends', async () => {
+			await create();
+			const limits = [...server.limits];
+			expect(JSON.stringify(limits)).not.toContain('203.0.113.7');
+			expect(limits.map(([id]) => id)).toEqual([expect.stringMatching(/^[0-9a-f]{64}:hour:\d+$/), expect.stringMatching(/^[0-9a-f]{64}:day:\d+$/)]);
+			expect(limits.map(([, { expiresAt }]) => expiresAt.toISOString())).toEqual(['2026-12-16T11:00:00.000Z', '2026-12-17T00:00:00.000Z']);
+		});
+
+		it('does not count a bad team', async () => {
+			await create({ id: 'x' });
+			expect(server.limits.size).toBe(0);
+		});
 	});
 });
 

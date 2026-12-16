@@ -53,6 +53,22 @@ const Share =
 	(mongoose.models.Share as Model<ShareRecord> | undefined) ||
 	mongoose.model<ShareRecord>('Share', ShareSchema);
 
+export interface ShareLimitRecord {
+	_id: string;
+	count: number;
+	expiresAt: Date;
+}
+
+const ShareLimitSchema = new mongoose.Schema<ShareLimitRecord>({
+	_id: String,
+	count: { type: Number, default: 0 },
+	expiresAt: { type: Date, expires: 0 },
+});
+
+const ShareLimit =
+	(mongoose.models.ShareLimit as Model<ShareLimitRecord> | undefined) ||
+	mongoose.model<ShareLimitRecord>('ShareLimit', ShareLimitSchema);
+
 // One connection attempt shared by every request (and kept across dev hot reloads). With
 // bufferCommands off, a request that skipped ahead of a pending connect would query a closed
 // connection, so each waits on the same promise.
@@ -75,4 +91,4 @@ const dbConnect = (): Promise<typeof mongoose> => {
 };
 
 export default dbConnect;
-export { Share, User };
+export { Share, ShareLimit, User };
