@@ -4,9 +4,28 @@ import { readFancyMotion, readLastSelected, readSpriteSet, readTeamView, useStor
 import { clearRequestCaches } from '@/lib/hooks';
 import { clearSmogonCache } from '@/lib/smogon';
 
-/** What Clerk's useAuth reports. Flip `isSignedIn` and remount to sign in or out; `failed` is a Clerk that could not load. */
+/** What Clerk's useAuth reports. Set a field before rendering, or call `setAuth` to change it under a mounted app; `failed` is a Clerk that could not load. */
 export const auth = { isLoaded: true, isSignedIn: false, failed: false };
-(globalThis as unknown as { __auth: typeof auth }).__auth = auth;
+
+const authListeners = new Set<() => void>();
+let authVersion = 0;
+
+/** What the Clerk mock in tests/setup/dom.tsx subscribes to. It reads this from globalThis, because importing this file there would be a cycle. */
+export const authStore = {
+	subscribe: (cb: () => void) => {
+		authListeners.add(cb);
+		return () => void authListeners.delete(cb);
+	},
+	version: () => authVersion,
+};
+Object.assign(globalThis, { __auth: auth, __authStore: authStore });
+
+/** Sign in or out (or load or fail Clerk) under a mounted app, as Clerk does when a session starts or ends. */
+export function setAuth(next: Partial<typeof auth>) {
+	Object.assign(auth, next);
+	authVersion++;
+	authListeners.forEach((cb) => cb());
+}
 
 /** Which media queries match. Defaults to a desktop that prefers reduced motion, so choreography resolves at once. */
 export const viewport = { mobile: false, merged: false, reducedMotion: true, dark: false };
@@ -121,6 +140,7 @@ export function resetEnv() {
 	auth.isLoaded = true;
 	auth.isSignedIn = false;
 	auth.failed = false;
+	authListeners.clear();
 	Object.assign(viewport, { mobile: false, merged: false, reducedMotion: true, dark: false });
 	listeners.clear();
 	routes = [];

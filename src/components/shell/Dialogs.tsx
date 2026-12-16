@@ -8,7 +8,41 @@ import { formatsForGen } from '@/lib/dex';
 import { importSet, importTeams } from '@/lib/showdown';
 import type { Mode } from '@/lib/model';
 import { useOpenTeam, useSelectedMember, useStore } from '@/lib/store';
+import { useReducedMotion } from '@/lib/hooks';
 import { DraftSetupDialog, ReleasePickDialog } from '@/components/draft/DraftDialogs';
+
+/** The card every dialog draws inside its border: a title row, the content and an optional footer. */
+function DialogFrame({
+	title,
+	onClose,
+	onBack,
+	children,
+	footer,
+}: {
+	title: React.ReactNode;
+	onClose: () => void;
+	onBack?: () => void;
+	children: React.ReactNode;
+	footer?: React.ReactNode;
+}) {
+	return (
+		<div className='flex flex-col gap-5 p-6 sm:px-7'>
+			<div className='flex items-center'>
+				{onBack && <IconButton icon='arrow-left' label='Back' onClick={onBack} tooltip='none' className='-ml-2 mr-1' />}
+				<h2 className='font-head text-[20px] font-semibold leading-6 tracking-[-0.01em]'>{title}</h2>
+				<span className='flex-1' />
+				<IconButton icon='close' label='Close' onClick={onClose} tooltip='none' />
+			</div>
+			{children}
+			{footer && <div className='flex flex-wrap items-center gap-2 pt-1'>{footer}</div>}
+		</div>
+	);
+}
+
+const DIALOG_CARD = 'rounded-xl border border-line bg-bg text-fg shadow-[0_16px_48px_rgba(0,0,0,0.12)]';
+
+/** A head shake, as in "no": seven stops over 460 ms, each swing shorter than the last. */
+const SHAKE = [0, -10, 9, -7, 5, -2, 0].map((x) => ({ transform: `translateX(${x}px)` }));
 
 export function Dialog({
 	open,
@@ -18,17 +52,22 @@ export function Dialog({
 	children,
 	footer,
 	width = 460,
+	shake = 0,
 }: {
 	open: boolean;
 	onClose: () => void;
 	/** For a dialog opened from inside another: shows a back button, and Escape goes back instead of closing both. */
 	onBack?: () => void;
-	title: string;
+	title: React.ReactNode;
 	children: React.ReactNode;
 	footer?: React.ReactNode;
+	/** The widest it gets, in px. Changing it while open glides to the new width. */
 	width?: number;
+	/** Shakes the dialog each time this goes up, for a refused form. */
+	shake?: number;
 }) {
 	const ref = useRef<HTMLDialogElement>(null);
+	const reduced = useReducedMotion();
 	// A close this component caused (open turned false) arrives later as an event; only a close
 	// while it should be open (Escape) is the user's. Otherwise switching dialogs closes the next one.
 	const wantOpen = useRef(open);
@@ -38,28 +77,34 @@ export function Dialog({
 	useEffect(() => {
 		const d = ref.current;
 		if (!d) return;
-		if (open && !d.open) d.showModal();
+		if (open && !d.open) {
+			d.showModal();
+			// React focuses an autoFocus field while the dialog is still closed, where it can't take focus
+			d.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+		}
 		if (!open && d.open) d.close();
-	}, [open]);
+	});
+	useEffect(() => {
+		if (shake && !reduced) ref.current?.animate(SHAKE, { duration: 460, easing: 'cubic-bezier(0.36, 0.07, 0.19, 0.97)' });
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [shake]);
 	return (
 		<dialog
 			ref={ref}
+			onCancel={(e) => {
+				if (e.target !== ref.current || !onBack) return;
+				e.preventDefault();
+				onBack();
+			}}
 			onClose={(e) => e.target === ref.current && wantOpen.current && (onBack ?? onClose)()}
 			onClick={(e) => e.target === ref.current && onClose()}
-			className='visible m-auto max-h-[90vh] w-[calc(100vw-32px)] rounded-xl border border-line bg-bg p-0 text-fg shadow-[0_16px_48px_rgba(0,0,0,0.12)] backdrop:bg-fg/25 open:animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)] has-[dialog[open]]:invisible'
+			className={`visible m-auto max-h-[90vh] w-[calc(100vw-32px)] p-0 backdrop:bg-fg/25 open:animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)] has-[dialog[open]]:invisible ${reduced ? '' : 'transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'} ${DIALOG_CARD}`}
 			style={{ maxWidth: width }}
 		>
 			{open && (
-				<div className='flex flex-col gap-5 p-6 sm:px-7'>
-					<div className='flex items-center'>
-						{onBack && <IconButton icon='arrow-left' label='Back' onClick={onBack} tooltip='none' className='-ml-2 mr-1' />}
-						<h2 className='font-head text-[20px] font-semibold leading-6 tracking-[-0.01em]'>{title}</h2>
-						<span className='flex-1' />
-						<IconButton icon='close' label='Close' onClick={onClose} tooltip='none' />
-					</div>
+				<DialogFrame title={title} onClose={onClose} onBack={onBack} footer={footer}>
 					{children}
-					{footer && <div className='flex flex-wrap items-center gap-2 pt-1'>{footer}</div>}
-				</div>
+				</DialogFrame>
 			)}
 		</dialog>
 	);
