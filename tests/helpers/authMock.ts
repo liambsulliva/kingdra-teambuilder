@@ -4,7 +4,6 @@ import {
 	type Account,
 	type AccountBusy,
 	type AuthBusy,
-	type AuthFlow,
 	type AuthProvider,
 	type AuthView,
 	type UseAuthFlow,
@@ -15,11 +14,10 @@ export const MOCK = {
 	password: 'swiftswim',
 	code: '424242',
 	email: 'liam@example.com',
-	delay: 0, // ms each request takes, raised where the busy states should be seen
 };
 
 const RESEND_SECONDS = 30;
-const wait = () => new Promise((resolve) => setTimeout(resolve, MOCK.delay));
+const wait = () => new Promise((resolve) => setTimeout(resolve, 0));
 const nothing = async () => {};
 
 export const useMockAuthFlow: UseAuthFlow = (onDone) => {
@@ -103,28 +101,8 @@ export const useMockAuthFlow: UseAuthFlow = (onDone) => {
 	};
 };
 
-//* returns a flow frozen in one state, for still frames
-export const stillFlow = (state: Partial<AuthFlow>): AuthFlow => ({
-	view: 'signIn',
-	email: MOCK.email,
-	busy: null,
-	error: '',
-	failures: 0,
-	resendIn: 0,
-	go: () => {},
-	clearError: () => {},
-	signIn: nothing,
-	signUp: nothing,
-	withProvider: nothing,
-	submitCode: nothing,
-	resendCode: nothing,
-	requestReset: nothing,
-	setPassword: nothing,
-	reset: () => {},
-	...state,
-});
-
-export const stillAccount = (state: Partial<Account> = {}): Account => ({
+// an account with a password and Google connected, where nothing is in flight
+const idleAccount = (): Account => ({
 	email: MOCK.email,
 	imageUrl: null,
 	hasPassword: true,
@@ -139,7 +117,6 @@ export const stillAccount = (state: Partial<Account> = {}): Account => ({
 	connect: nothing,
 	disconnect: nothing,
 	deleteAccount: nothing,
-	...state,
 });
 
 export const useMockAccount = (onSignOut: () => void): Account => {
@@ -168,7 +145,7 @@ export const useMockAccount = (onSignOut: () => void): Account => {
 			return next;
 		});
 	return {
-		...stillAccount(),
+		...idleAccount(),
 		connections,
 		busy,
 		error,

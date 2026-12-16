@@ -18,7 +18,7 @@ const isCodeView = (view: AuthView) =>
 // sign in and create an account are one form that changes in place, so nothing they share moves between them
 const isEntryView = (view: AuthView) => view === 'signIn' || view === 'signUp';
 
-export const authWidth = (view: AuthView) =>
+const authWidth = (view: AuthView) =>
 	isCodeView(view) ? CODE_WIDTH : AUTH_WIDTH;
 
 const TITLES: Record<AuthView, string> = {
@@ -52,13 +52,13 @@ const BACK: Partial<Record<AuthView, 'signIn' | 'signUp' | 'resetRequest'>> = {
 
 const RISE = 'animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)]';
 
-export const AuthTitle = ({ view }: { view: AuthView }) => (
+const AuthTitle = ({ view }: { view: AuthView }) => (
 	<span key={view} className={`inline-block ${RISE}`}>
 		{TITLES[view]}
 	</span>
 );
 
-export const authBack = (flow: AuthFlow) => {
+const authBack = (flow: AuthFlow) => {
 	const to = BACK[flow.view];
 	return to ? () => flow.go(to) : undefined;
 };
@@ -115,15 +115,10 @@ const Or = () => (
 	</div>
 );
 
-interface AuthBodyProps {
-	flow: AuthFlow;
-	seed?: { email?: string; password?: string; code?: string }; // what the fields start with, for the mockup's still frames
-}
-
-export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
-	const [email, setEmail] = useState(seed?.email ?? '');
-	const [password, setPassword] = useState(seed?.password ?? '');
-	const [code, setCode] = useState(seed?.code ?? '');
+const AuthBody = ({ flow }: { flow: AuthFlow }) => {
+	const [email, setEmail] = useState('');
+	const [password, setPassword] = useState('');
+	const [code, setCode] = useState('');
 	const [view, setView] = useState(flow.view);
 	const [dir, setDir] = useState<1 | -1>(1);
 	const [failures, setFailures] = useState(flow.failures);
@@ -169,7 +164,7 @@ export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
 			autoComplete={autoComplete}
 			autoCapitalize='none'
 			spellCheck={false}
-			autoFocus={!seed}
+			autoFocus
 			placeholder='you@example.com'
 			value={email}
 			onChange={typing(setEmail)}
@@ -251,7 +246,7 @@ export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
 						</p>
 						<CodeBoxes
 							key={flow.failures}
-							autoFocus={!seed}
+							autoFocus
 							value={code}
 							onChange={(next) => {
 								if (hasError) flow.clearError();
@@ -307,7 +302,7 @@ export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
 						<PasswordField
 							label='New password'
 							autoComplete='new-password'
-							autoFocus={!seed}
+							autoFocus
 							hint='Use at least 8 characters.'
 							value={password}
 							onChange={typing(setPassword)}

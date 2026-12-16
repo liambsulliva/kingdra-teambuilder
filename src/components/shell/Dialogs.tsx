@@ -12,7 +12,7 @@ import { useReducedMotion } from '@/lib/hooks';
 import { DraftSetupDialog, ReleasePickDialog } from '@/components/draft/DraftDialogs';
 
 /** The card every dialog draws inside its border: a title row, the content and an optional footer. */
-export function DialogFrame({
+function DialogFrame({
 	title,
 	onClose,
 	onBack,
@@ -39,7 +39,7 @@ export function DialogFrame({
 	);
 }
 
-export const DIALOG_CARD = 'rounded-xl border border-line bg-bg text-fg shadow-[0_16px_48px_rgba(0,0,0,0.12)]';
+const DIALOG_CARD = 'rounded-xl border border-line bg-bg text-fg shadow-[0_16px_48px_rgba(0,0,0,0.12)]';
 
 /** A head shake, as in "no": seven stops over 460 ms, each swing shorter than the last. */
 const SHAKE = [0, -10, 9, -7, 5, -2, 0].map((x) => ({ transform: `translateX(${x}px)` }));

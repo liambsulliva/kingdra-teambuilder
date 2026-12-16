@@ -50,7 +50,7 @@ const MenuItem = ({ icon, isFlipped, children, ...rest }: MenuItemProps) => (
 	</button>
 );
 
-export const MENU_PANEL =
+const MENU_PANEL =
 	'w-60 origin-top-right animate-[menu-pop_260ms_cubic-bezier(0.22,1,0.36,1)] rounded-lg border border-line bg-bg p-1 text-fg shadow-[0_16px_48px_rgba(0,0,0,0.12)]';
 
 interface MenuPanelProps {
@@ -59,7 +59,7 @@ interface MenuPanelProps {
 	onSignOut: () => void;
 }
 
-export const MenuPanel = ({ account, onManage, onSignOut }: MenuPanelProps) => (
+const MenuPanel = ({ account, onManage, onSignOut }: MenuPanelProps) => (
 	<>
 		<p className='truncate px-2.5 pb-1.5 pt-2 text-xs text-muted'>
 			{account.email}

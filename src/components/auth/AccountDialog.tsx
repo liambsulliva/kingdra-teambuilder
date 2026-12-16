@@ -12,9 +12,9 @@ import { Avatar } from './AccountMenu';
 import { PasswordField } from './fields';
 import { LockGlyph, PROVIDERS } from './glyphs';
 
-export const ACCOUNT_WIDTH = 460;
+const ACCOUNT_WIDTH = 460;
 
-export type AccountView = 'main' | 'password' | 'delete';
+type AccountView = 'main' | 'password' | 'delete';
 
 const TITLES = (account: Account): Record<AccountView, string> => ({
 	main: 'Account',
@@ -22,7 +22,7 @@ const TITLES = (account: Account): Record<AccountView, string> => ({
 	delete: 'Delete your account?',
 });
 
-export const AccountTitle = ({
+const AccountTitle = ({
 	account,
 	view,
 }: {
@@ -60,15 +60,13 @@ interface AccountBodyProps {
 	view: AccountView;
 	onView: (view: AccountView) => void;
 	onClose: () => void;
-	isStill?: boolean; // a mockup frame, which must not take focus
 }
 
-export const AccountBody = ({
+const AccountBody = ({
 	account,
 	view,
 	onView,
 	onClose,
-	isStill,
 }: AccountBodyProps) => {
 	const toast = useStore((s) => s.toast);
 	const [current, setCurrent] = useState('');
@@ -179,7 +177,7 @@ export const AccountBody = ({
 						<PasswordField
 							label='Current password'
 							autoComplete='current-password'
-							autoFocus={!isStill}
+							autoFocus
 							value={current}
 							onChange={typing(setCurrent)}
 							isInvalid={marks.current}
@@ -188,7 +186,7 @@ export const AccountBody = ({
 					<PasswordField
 						label='New password'
 						autoComplete='new-password'
-						autoFocus={!isStill && !account.hasPassword}
+						autoFocus={!account.hasPassword}
 						hint='Use at least 8 characters.'
 						value={next}
 						onChange={typing(setNext)}
@@ -218,7 +216,7 @@ export const AccountBody = ({
 					<FormError message={account.error} />
 					<div className='flex flex-wrap items-center gap-2 pt-1'>
 						<span className='flex-1' />
-						<Button autoFocus={!isStill} onClick={() => show('main')}>
+						<Button autoFocus onClick={() => show('main')}>
 							Cancel
 						</Button>
 						<button
