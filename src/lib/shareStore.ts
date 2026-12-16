@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 import dbConnect, { Share, ShareLimit, type ShareRecord } from './db';
 import type { Team } from './model';
 import {
@@ -14,10 +15,9 @@ export const MAX_ACCOUNT_LINKS = 100;
 export const GUEST_LINK_DAYS = 30;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const GUEST_LIMITS = [
-	{ name: 'hour', length: HOUR, max: 10 },
-	{ name: 'day', length: DAY, max: 40 },
-];
+const MAX_GUEST_LINKS_PER_HOUR = 10;
+const MAX_GUEST_LINKS_PER_DAY = 40;
+const MAX_ALL_GUEST_LINKS_PER_DAY = 500; // about 60 MB over the 30 days they last
 
 export const getShare = async (slug: string): Promise<SharedTeam | null> => {
 	if (!SLUG_PATTERN.test(slug)) return null;
@@ -87,28 +87,59 @@ export const createAccountLink = async (
 	return insertShare({ ownerId, teamId: team.id, team });
 };
 
-//* counts one new link against the visitor's address, which is only stored as an HMAC
-const isOverGuestLimit = async (ip: string) => {
-	const visitor = createHmac('sha256', process.env.CLERK_SECRET_KEY!)
-		.update(`share-limit:${ip}`)
-		.digest('hex');
-	const now = Date.now();
-	for (const { name, length, max } of GUEST_LIMITS) {
-		const period = Math.floor(now / length);
-		const limit = await ShareLimit.findOneAndUpdate(
-			{ _id: `${visitor}:${name}:${period}` },
-			{
-				$inc: { count: 1 },
-				$setOnInsert: { expiresAt: new Date((period + 1) * length) },
-			},
-			{ upsert: true, returnDocument: 'after' }
-		).lean();
-		if ((limit?.count ?? 1) > max) return true;
-	}
-	return false;
+//* returns the part of an address one visitor can't change, which is the first half of an IPv6 address
+const visitorAddress = (ip: string) => {
+	const address = ip.split('%')[0];
+	if (!isIPv6(address)) return ip;
+	// URL writes every spelling of an address the same way
+	const short = new URL(`http://[${address}]`).hostname.slice(1, -1);
+	const [start, end] = short
+		.split('::')
+		.map((half) => half.split(':').filter(Boolean));
+	const zeros = Array(8 - start.length - (end?.length ?? 0)).fill('0');
+	const groups = [...start, ...zeros, ...(end ?? [])];
+	if (groups.slice(0, 6).join(':') === '0:0:0:0:0:ffff')
+		return groups
+			.slice(6)
+			.map((group) => parseInt(group, 16))
+			.flatMap((pair) => [pair >> 8, pair & 255])
+			.join('.');
+	return `${groups.slice(0, 4).join(':')}::/64`;
 };
 
-//* returns null when the visitor has made too many links
+//* counts one more link in this period and returns whether that is too many
+const isOverLimit = async (
+	key: string,
+	name: string,
+	length: number,
+	max: number
+) => {
+	const period = Math.floor(Date.now() / length);
+	const limit = await ShareLimit.findOneAndUpdate(
+		{ _id: `${key}:${name}:${period}` },
+		{
+			$inc: { count: 1 },
+			$setOnInsert: { expiresAt: new Date((period + 1) * length) },
+		},
+		{ upsert: true, returnDocument: 'after' }
+	).lean();
+	return (limit?.count ?? 1) > max;
+};
+
+//* counts one new link, and stores the visitor's address only as an HMAC
+const isOverGuestLimit = async (ip: string) => {
+	const visitor = createHmac('sha256', process.env.CLERK_SECRET_KEY!)
+		.update(`share-limit:${visitorAddress(ip)}`)
+		.digest('hex');
+	// the shared count goes last, so a blocked visitor can't use it up
+	return (
+		(await isOverLimit(visitor, 'hour', HOUR, MAX_GUEST_LINKS_PER_HOUR)) ||
+		(await isOverLimit(visitor, 'day', DAY, MAX_GUEST_LINKS_PER_DAY)) ||
+		(await isOverLimit('all', 'day', DAY, MAX_ALL_GUEST_LINKS_PER_DAY))
+	);
+};
+
+//* returns null when this visitor, or all guests together, made too many links
 export const createGuestLink = async (
 	ip: string,
 	team: Team

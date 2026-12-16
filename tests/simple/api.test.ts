@@ -355,8 +355,48 @@ describe('/api/shares', () => {
 			await create();
 			const limits = [...server.limits];
 			expect(JSON.stringify(limits)).not.toContain('203.0.113.7');
-			expect(limits.map(([id]) => id)).toEqual([expect.stringMatching(/^[0-9a-f]{64}:hour:\d+$/), expect.stringMatching(/^[0-9a-f]{64}:day:\d+$/)]);
-			expect(limits.map(([, { expiresAt }]) => expiresAt.toISOString())).toEqual(['2026-12-16T11:00:00.000Z', '2026-12-17T00:00:00.000Z']);
+			expect(limits.map(([id]) => id)).toEqual([expect.stringMatching(/^[0-9a-f]{64}:hour:\d+$/), expect.stringMatching(/^[0-9a-f]{64}:day:\d+$/), expect.stringMatching(/^all:day:\d+$/)]);
+			expect(limits.map(([, { expiresAt }]) => expiresAt.toISOString())).toEqual(['2026-12-16T11:00:00.000Z', '2026-12-17T00:00:00.000Z', '2026-12-17T00:00:00.000Z']);
+		});
+
+		const fill = async (ip: string) => {
+			for (let i = 0; i < 10; i++) expect((await create(rain(), ip)).status).toBe(200);
+		};
+
+		it('counts a whole IPv6 /64 as one visitor, however the address is written', async () => {
+			await fill('2001:db8:0:1::1');
+			for (const ip of ['2001:db8:0:1::2', '2001:db8:0:1:ffff:ffff:ffff:ffff', '2001:0DB8:0000:0001:0000:0000:0000:0009', '2001:db8:0:1:a:b:192.0.2.1', '2001:db8:0:1::1%eth0'])
+				expect((await create(rain(), ip)).status, ip).toBe(429);
+			for (const ip of ['2001:db8:0:2::1', '2001:db8::1', '2001:db8:1:1::1', '::1', '::']) expect((await create(rain(), ip)).status, ip).toBe(200);
+		});
+
+		it('counts an IPv4 address inside an IPv6 one as that IPv4 address', async () => {
+			await fill('203.0.113.7');
+			for (const ip of ['::ffff:203.0.113.7', '::FFFF:cb00:7107', '0:0:0:0:0:ffff:203.0.113.7']) expect((await create(rain(), ip)).status, ip).toBe(429);
+			for (const ip of ['::ffff:203.0.113.8', '203.0.113.8', '64:ff9b::203.0.113.7']) expect((await create(rain(), ip)).status, ip).toBe(200);
+		});
+
+		it('still limits requests with a missing or broken address', async () => {
+			await fill('');
+			expect((await create(rain(), '')).status).toBe(429);
+			expect((await create(rain(), ':::not an address]')).status).toBe(200);
+		});
+
+		it('stops at 500 guest links a day from everyone, and leaves accounts alone', async () => {
+			for (let i = 0; i < 500; i++) expect((await create(rain(), `10.0.${i >> 8}.${i & 255}`)).status).toBe(200);
+			expect((await create(rain(), '10.9.9.9')).status).toBe(429);
+			expect(server.shares).toHaveLength(500);
+			server.userId = 'user_1';
+			expect((await create()).status).toBe(200);
+			server.userId = null;
+			vi.setSystemTime(new Date('2026-12-17T00:00:00Z'));
+			expect((await create(rain(), '10.9.9.9')).status).toBe(200);
+		});
+
+		it("does not let a blocked visitor use up everyone's links", async () => {
+			for (let i = 0; i < 600; i++) await create();
+			expect(server.shares).toHaveLength(10);
+			expect((await create(rain(), '198.51.100.4')).status).toBe(200);
 		});
 
 		it('does not count a bad team', async () => {
