@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Page, { generateMetadata } from '@/app/t/[slug]/page';
 import NotFound from '@/app/t/[slug]/not-found';
@@ -7,7 +8,16 @@ import type { SharedTeam } from '@/lib/share';
 import { exportTeam } from '@/lib/showdown';
 import { useStore } from '@/lib/store';
 import { clipboard } from '../helpers/env';
-import { button, click, flush, hasText, render } from '../helpers/render';
+import {
+	button,
+	byLabel,
+	click,
+	flush,
+	hasText,
+	openDialog,
+	render,
+	waitFor,
+} from '../helpers/render';
 
 const shares = new Map<string, SharedTeam>();
 vi.mock('@/lib/shareStore', () => ({
@@ -218,5 +228,42 @@ describe('shared team sprite', () => {
 		expect(src()).toBe('/still.png');
 		await fail();
 		expect(document.querySelector('img')).toBeNull();
+	});
+});
+
+describe('shared team header', () => {
+	const sprite = () =>
+		document.querySelector('article img')?.getAttribute('src');
+
+	it('has every control the app header has', async () => {
+		share(full);
+		await open();
+		await waitFor(() => button('B/W'));
+		expect(hasText('Saved in this browser')).toBe(true);
+		for (const label of [/Draft mode/, /fancy animations/, /Theme/, /Sign in/])
+			expect(byLabel(label)).toBeTruthy();
+	});
+
+	it('redraws the team when the sprite set changes', async () => {
+		share(full);
+		await open();
+		await waitFor(() => button('X/Y'));
+		click(button('B/W'));
+		const before = sprite();
+		click(button('X/Y'));
+		expect(sprite()).not.toBe(before);
+		click(button('B/W'));
+		expect(sprite()).toBe(before);
+	});
+
+	it('opens the draft setup and the sign-in dialog', async () => {
+		share(full);
+		await open();
+		await waitFor(() => button('X/Y'));
+		click(byLabel(/Draft mode/));
+		expect(openDialog()).toBeTruthy();
+		act(() => useStore.getState().setDialog(null));
+		click(byLabel(/Sign in/));
+		expect(openDialog()?.textContent).toContain('Sign in');
 	});
 });

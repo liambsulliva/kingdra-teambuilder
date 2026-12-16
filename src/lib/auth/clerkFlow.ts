@@ -14,6 +14,7 @@ import {
 	type UseAuthFlow,
 } from './types';
 import { useResendTimer } from './resendTimer';
+import { rememberPage } from './returnPage';
 
 type SignIn = ReturnType<typeof useSignIn>['signIn'];
 type SignUp = ReturnType<typeof useSignUp>['signUp'];
@@ -270,10 +271,11 @@ export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
 				provider,
 				async () => {
 					const fresh = await freshSignIn();
+					rememberPage();
 					await settle(
 						fresh.sso({
 							strategy: `oauth_${provider}`,
-							redirectUrl: '/',
+							redirectUrl: window.location.pathname,
 							redirectCallbackUrl: '/sso-callback',
 						})
 					);

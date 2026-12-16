@@ -2,12 +2,13 @@
 
 import { useEffect } from 'react';
 import { useStore } from '@/lib/store';
+import { returnPage } from './returnPage';
 import { AUTH_ERRORS } from './types';
 
 const FLAG = 'sign-in';
 
 // where the OAuth return page sends someone whose Google or Discord sign-in was cancelled or refused
-export const REFUSED_URL = `/?${FLAG}=refused`;
+export const refusedUrl = () => `${returnPage()}?${FLAG}=refused`;
 
 //* shows one toast for a provider sign-in that didn't finish, then takes the flag out of the address
 export const useProviderRefusal = () => {

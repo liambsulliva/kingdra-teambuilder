@@ -8,7 +8,8 @@ import {
 	useSignIn,
 	useSignUp,
 } from '@clerk/nextjs';
-import { REFUSED_URL } from '@/lib/auth/providerRefusal';
+import { refusedUrl } from '@/lib/auth/providerRefusal';
+import { returnPage } from '@/lib/auth/returnPage';
 
 const GIVE_UP_MS = 10_000;
 
@@ -18,7 +19,7 @@ const SsoCallbackPage = () => {
 	const { signIn } = useSignIn();
 	const { signUp } = useSignUp();
 
-	const giveUp = () => router.replace(REFUSED_URL);
+	const giveUp = () => router.replace(refusedUrl());
 
 	const hasWork =
 		signIn.status === 'complete' ||
@@ -35,7 +36,7 @@ const SsoCallbackPage = () => {
 	useEffect(() => {
 		if (!isLoaded) return;
 		const timer = setTimeout(
-			() => router.replace(REFUSED_URL),
+			() => router.replace(refusedUrl()),
 			hasFailed ? 0 : GIVE_UP_MS
 		);
 		return () => clearTimeout(timer);
@@ -48,7 +49,7 @@ const SsoCallbackPage = () => {
 			</p>
 			<HandleSSOCallback
 				navigateToApp={({ decorateUrl }) => {
-					const url = decorateUrl('/');
+					const url = decorateUrl(returnPage());
 					if (url.startsWith('http')) window.location.assign(url);
 					else router.replace(url);
 				}}

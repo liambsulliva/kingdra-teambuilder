@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { MAX_TEAM_SIZE } from '@/lib/model';
 import SavedTheme from './SavedTheme';
 import SiteBar from './SiteBar';
@@ -25,13 +24,13 @@ const MissingTeam = () => (
 			<p className='pb-5 pt-2 text-md text-muted'>
 				It was stopped, has expired or has a typo.
 			</p>
-			<Link
+			{/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+			<a
 				href='/'
-				prefetch={false}
 				className='squishy inline-flex h-8 items-center rounded-md bg-accent-solid px-3 text-base font-medium text-white hover:brightness-95'
 			>
 				Open Kingdra
-			</Link>
+			</a>
 		</main>
 	</>
 );

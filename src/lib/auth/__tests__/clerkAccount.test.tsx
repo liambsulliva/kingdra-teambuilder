@@ -315,9 +315,13 @@ describe('changePassword', () => {
 });
 
 describe('connect', () => {
-	it('leaves for the provider and comes back to /', async () => {
+	it('leaves for the provider and comes back to the same page', async () => {
 		const assign = vi.fn();
-		vi.stubGlobal('location', { origin: 'https://kingdra.test', assign });
+		vi.stubGlobal('location', {
+			origin: 'https://kingdra.test',
+			pathname: '/t/abcDEF1234',
+			assign,
+		});
 		const user = signIn({
 			createExternalAccount: vi.fn(async () => ({
 				verification: {
@@ -329,7 +333,7 @@ describe('connect', () => {
 		await run((a) => a.connect('discord'));
 		expect(user.createExternalAccount).toHaveBeenCalledWith({
 			strategy: 'oauth_discord',
-			redirectUrl: 'https://kingdra.test/',
+			redirectUrl: 'https://kingdra.test/t/abcDEF1234',
 		});
 		expect(assign).toHaveBeenCalledWith('https://discord.test/auth');
 		expect(account!.busy).toBe('discord');

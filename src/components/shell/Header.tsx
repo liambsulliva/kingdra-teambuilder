@@ -261,6 +261,20 @@ export function Account() {
 	);
 }
 
+/** Everything on the right of the header. The public team page shows the same set. */
+export function HeaderControls({ tooltip }: { tooltip?: 'below' | 'none' }) {
+	return (
+		<>
+			<SaveStatus />
+			<SpriteToggle />
+			<DraftToggle tooltip={tooltip} />
+			<MotionToggle tooltip={tooltip} />
+			<ThemeToggle tooltip={tooltip} />
+			<Account />
+		</>
+	);
+}
+
 export function Header() {
 	return (
 		<header className='flex h-14 shrink-0 items-center gap-1 border-b border-line pl-6 pr-4'>
@@ -269,12 +283,7 @@ export function Header() {
 				<span className='font-head text-[20px] font-bold leading-6 tracking-[-0.01em]'>Kingdra</span>
 			</Link>
 			<span className='flex-1' />
-			<SaveStatus />
-			<SpriteToggle />
-			<DraftToggle />
-			<MotionToggle />
-			<ThemeToggle />
-			<Account />
+			<HeaderControls />
 		</header>
 	);
 }

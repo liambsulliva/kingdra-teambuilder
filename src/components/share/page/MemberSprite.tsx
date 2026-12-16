@@ -2,22 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SpriteSet } from '@/lib/model';
-
-// the key store.ts saves the header's B/W or X/Y choice under, read here because importing the store loads the whole dex
-const SPRITE_KEY = 'kingdra.sprites';
-
-const readSpriteSet = (): SpriteSet => {
-	try {
-		return localStorage.getItem(SPRITE_KEY) === 'xy' ? 'xy' : 'bw';
-	} catch {
-		return 'bw';
-	}
-};
-
-const subscribe = (onChange: () => void) => {
-	window.addEventListener('storage', onChange);
-	return () => window.removeEventListener('storage', onChange);
-};
+import { readSpriteSet, subscribeSpriteSet } from './spriteChoice';
 
 interface MemberSpriteProps {
 	/** Art to try in order, for each sprite choice. */
@@ -27,7 +12,7 @@ interface MemberSpriteProps {
 
 const MemberSprite = ({ sources, className = '' }: MemberSpriteProps) => {
 	const spriteSet = useSyncExternalStore<SpriteSet>(
-		subscribe,
+		subscribeSpriteSet,
 		readSpriteSet,
 		() => 'bw'
 	);

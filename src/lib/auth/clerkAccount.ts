@@ -242,7 +242,7 @@ export const useClerkAccount: UseAccount = () => {
 					await checked(provider, async () => {
 						const { verification } = await user.createExternalAccount({
 							strategy: `oauth_${provider}`,
-							redirectUrl: `${window.location.origin}/`,
+							redirectUrl: `${window.location.origin}${window.location.pathname}`,
 						});
 						url = verification?.externalVerificationRedirectURL;
 					});

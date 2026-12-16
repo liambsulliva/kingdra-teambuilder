@@ -307,7 +307,7 @@ Every existing capability has a new home. Defects noted in `docs/research/redesi
 
 A shared team has a public page at `/t/<slug>`, for someone who may never have opened Kingdra. It is read-only and lives in `src/components/share/page`.
 
-- **Top.** The logo and wordmark link to the app, with no other header controls. Below them sit the team name (Stack Sans Headline, 56 px, 36 px on a phone) and the format label. A guest link adds "Link expires January 14", a UTC date. No page names the team's author.
+- **Top.** The app's header, with every control working: save status (from 626 px), sprite set, Draft Mode, fancy animations, theme and account. Switching the sprite set redraws the team. Google or Discord sign-in comes back to the shared team. Below the header sit the team name (Stack Sans Headline, 56 px, 36 px on a phone) and the format label. A guest link adds "Link expires January 14", a UTC date. No page names the team's author.
 - **Actions.** "Copy Showdown text" copies the whole team and shows "Copied" for 2 s. "Add to my teams" is the primary action, a plain link to `/?import=<slug>`.
 - **Line-up, 1280px and up.** Six columns, with every sprite standing on one divider and each set below its Pokémon. Rows stay level across the team, and their labels appear once, at the left.
 - **Narrower.** Each member is its own block with its own labels: three across from 1000 px, two across from 626 px, one below that. A phone also gets a strip of all six Pokémon under the actions, drawn as 40 px party icons. Tapping one pans the page down to that member, or jumps there under reduced motion.
@@ -315,7 +315,7 @@ A shared team has a public page at `/t/<slug>`, for someone who may never have o
 - **Dividers.** Every one is 1 px in `line`, like the rest of the app.
 - **Sprites and theme.** The viewer's saved sprite set and theme apply, with B/W and the device's theme as defaults. Nothing animates except the sprites.
 - **No team.** A stopped, expired or mistyped link answers 404 with six dashed slots on a divider, "No team at this link" and a button to open Kingdra.
-- **Weight.** The page never imports the store or the dex into the browser, which keeps its JavaScript to about a quarter of the app's. That is why it has its own sprite and type badge components.
+- **Weight.** The team is in the server's HTML and never waits for the store or the dex. The header controls need both, so they load after the team is on screen, and the page still works if they fail to load. That is why the page has its own sprite and type badge components.
 - **Caching.** A page renders on its first visit, outside the Clerk proxy, and is cached. Updating or stopping a link clears it. It is also checked again once a day, so the first visit after a guest link expires can still get the cached page, and the next one gets the 404. The browser checks the expiry time too, and swaps an expired team for the 404 page's content. The cached preview image has no such check.
 - **Preview image.** Chat apps get a 1200×630 PNG, always on white: the team name, the format, the Kingdra logo, and the static sprites standing on a line drawn in each Pokémon's type colors. A sprite that can't load within 3 s is replaced by the species name. Emoji and scripts the bundled fonts lack are downloaded, and a name whose downloads fail or take longer than 3 s is drawn without them, or as "Pokémon team" if nothing is left. The image's address ends in the share's update time, so chat apps fetch a new one after an update.
 - **Unlisted.** The page carries `noindex`.
