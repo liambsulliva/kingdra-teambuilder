@@ -1,0 +1,37 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import SharedTeamPage from '@/components/share/page/SharedTeamPage';
+import { loadShare } from '@/components/share/page/loadShare';
+import { formatLabel } from '@/lib/dex';
+
+export const revalidate = 86400; // a day, so a guest link's page goes away after it expires
+
+//* with no slugs known at build time, each page renders on its first visit and is cached
+export const generateStaticParams = () => [];
+
+export const generateMetadata = async ({
+	params,
+}: PageProps<'/t/[slug]'>): Promise<Metadata> => {
+	const share = await loadShare((await params).slug);
+	const robots = { index: false, follow: false };
+	if (!share) return { title: 'No team at this link - Kingdra', robots };
+	const { team } = share;
+	const title = `${team.name} - Kingdra`;
+	const species = team.members.map((member) => member.species).join(', ');
+	const description = `${formatLabel(team)}: ${species}`;
+	return {
+		title,
+		description,
+		robots,
+		openGraph: { title: team.name, description, siteName: 'Kingdra' },
+		twitter: { card: 'summary_large_image' },
+	};
+};
+
+const Page = async ({ params }: PageProps<'/t/[slug]'>) => {
+	const share = await loadShare((await params).slug);
+	if (!share) notFound();
+	return <SharedTeamPage {...share} />;
+};
+
+export default Page;
