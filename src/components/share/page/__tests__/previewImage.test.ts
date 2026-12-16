@@ -73,6 +73,19 @@ it('renders the team at 1200 by 630', async () => {
 	expect(await sizeOf(await previewImage(team))).toEqual([1200, 630]);
 });
 
+it('asks for the sprite of a Pokémon from outside the generation', async () => {
+	const asked: string[] = [];
+	vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+		if (!String(url).startsWith('http')) return realFetch(url, init);
+		asked.push(String(url));
+		return new Response(new Uint8Array(sprite));
+	});
+	const members = [newSet('Raichu-Mega-X')];
+	const old = newTeam({ gen: 1, format: 'gen1ou', members });
+	expect(await sizeOf(await previewImage(old))).toEqual([1200, 630]);
+	expect(asked).toHaveLength(1);
+});
+
 it('still renders when every sprite fails to load or is damaged', async () => {
 	fakeWeb(() => {
 		throw new Error('offline');

@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
-import { formatLabel, getSpecies } from '@/lib/dex';
+import { formatLabel } from '@/lib/dex';
 import type { PokemonSet, Team } from '@/lib/model';
 import { frontSprite, staticSprite } from '@/lib/sprites';
 import { TYPE_COLORS } from '@/lib/typeColors';
+import { findSpecies } from './dexFallback';
 import { pngBounds, type PngBounds } from './pngBounds';
 
 export const PREVIEW_SIZE = { width: 1200, height: 630 };
@@ -47,7 +48,7 @@ const fetchSprite = async (url: string): Promise<Sprite | null> => {
 };
 
 const spriteFor = async (team: Team, member: PokemonSet) => {
-	const species = getSpecies(team, member.species);
+	const species = findSpecies(team, member.species);
 	if (!species) return null;
 	const urls = new Set([
 		staticSprite(species, false, member.shiny),
@@ -151,7 +152,9 @@ export const previewImage = async (team: Team) => {
 				<div style={{ display: 'flex', gap: 8 }}>
 					{team.members.map((member, index) => {
 						const sprite = sprites[index];
-						const types = getSpecies(team, member.species)?.types ?? ['Normal'];
+						const types = findSpecies(team, member.species)?.types ?? [
+							'Normal',
+						];
 						return (
 							<div
 								key={member.uid}
@@ -188,7 +191,10 @@ export const previewImage = async (team: Team) => {
 									{types.map((type) => (
 										<div
 											key={type}
-											style={{ flex: 1, background: TYPE_COLORS[type] }}
+											style={{
+												flex: 1,
+												background: TYPE_COLORS[type] ?? TYPE_COLORS.Normal,
+											}}
 										/>
 									))}
 								</div>

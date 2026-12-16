@@ -1,4 +1,4 @@
-import { fieldsFor, getMove, getNature, getSpecies } from '@/lib/dex';
+import { fieldsFor, getNature } from '@/lib/dex';
 import {
 	STATS,
 	STAT_LABELS,
@@ -7,6 +7,7 @@ import {
 	type StatTable,
 	type Team,
 } from '@/lib/model';
+import { findMoveType, findSpecies } from './dexFallback';
 
 export type RowValue =
 	| { kind: 'text'; text: string; isMuted?: boolean }
@@ -49,7 +50,7 @@ export const memberRows = (team: Team): MemberRow[] => {
 		fields.tera && {
 			label: 'Tera',
 			valueFor: (m) => {
-				const type = m.teraType || getSpecies(team, m.species)?.types[0];
+				const type = m.teraType || findSpecies(team, m.species)?.types[0];
 				return type ? { kind: 'type', type } : null;
 			},
 		},
@@ -62,7 +63,7 @@ export const memberRows = (team: Team): MemberRow[] => {
 							kind: 'moves',
 							moves: m.moves.map((name) => ({
 								name,
-								type: getMove(team, name)?.type,
+								type: findMoveType(team, name),
 							})),
 						}
 					: text('', 'No moves'),

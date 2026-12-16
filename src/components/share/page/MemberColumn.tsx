@@ -1,4 +1,3 @@
-import { getSpecies } from '@/lib/dex';
 import {
 	STATS,
 	STAT_LABELS,
@@ -9,10 +8,11 @@ import {
 import { cardSources } from '@/lib/sprites';
 import MemberSprite from './MemberSprite';
 import StaticTypeBadge from './StaticTypeBadge';
+import { findSpecies } from './dexFallback';
 import type { MemberRow, RowValue } from './memberRows';
 
 export const spriteSources = (team: Team, member: PokemonSet) => {
-	const species = getSpecies(team, member.species);
+	const species = findSpecies(team, member.species);
 	const ref = {
 		name: species?.name ?? member.species,
 		num: species?.num ?? 0,
@@ -47,8 +47,8 @@ const Value = ({ value }: { value: RowValue }) => {
 		case 'moves':
 			return (
 				<ul className='flex flex-col gap-2'>
-					{value.moves.map(({ name, type }) => (
-						<li key={name} className='flex items-baseline gap-1.5'>
+					{value.moves.map(({ name, type }, index) => (
+						<li key={index} className='flex items-baseline gap-1.5'>
 							{type && <StaticTypeBadge type={type} />}
 							<span className='min-w-0'>{name}</span>
 						</li>
@@ -102,7 +102,7 @@ interface MemberColumnProps {
 }
 
 const MemberColumn = ({ team, member, rows, id }: MemberColumnProps) => {
-	const types = getSpecies(team, member.species)?.types ?? [];
+	const types = findSpecies(team, member.species)?.types ?? [];
 	return (
 		<article
 			id={id}

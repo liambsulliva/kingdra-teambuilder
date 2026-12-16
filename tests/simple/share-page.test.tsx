@@ -99,6 +99,23 @@ describe('shared team page', () => {
 		expect(Object.keys(setOf('Starmie'))).toEqual(['Moves']);
 	});
 
+	it('shows Pokémon and moves from outside the generation, and a move held twice', async () => {
+		const error = vi.spyOn(console, 'error');
+		const moves = ['Draco Meteor', 'Surf', 'Surf'];
+		const members = ['Raging Bolt', 'Raichu-Mega-X', 'Syclant'].map((species) =>
+			newSet(species, { uid: species, nature: 'Modest', moves })
+		);
+		share(newTeam({ gen: 1, format: 'gen1ou', members }));
+		await open();
+		const types = [...document.querySelectorAll('article')].map(
+			(el) => el.querySelector('p.flex')?.textContent
+		);
+		expect(types).toEqual(['ElectricDragon', 'Electric', 'IceBug']);
+		expect(setOf('Syclant').Moves).toBe('DragonDraco MeteorWaterSurfWaterSurf');
+		expect(error).not.toHaveBeenCalled();
+		error.mockRestore();
+	});
+
 	it('copies the team as Showdown text and links to the import', async () => {
 		share(full);
 		await open();
