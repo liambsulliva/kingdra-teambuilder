@@ -1,4 +1,5 @@
-import mongoose from 'mongoose';
+import mongoose, { type Model } from 'mongoose';
+import type { Team } from './model';
 
 const MONGODB_URI = process.env.MONGODB_URI;
 
@@ -18,6 +19,39 @@ const UserSchema = new mongoose.Schema({
 });
 
 const User = mongoose.models.User || mongoose.model('User', UserSchema);
+
+export interface ShareRecord {
+	slug: string;
+	ownerId?: string; // absent on a guest link
+	teamId: string;
+	team: Team;
+	createdAt: Date;
+	updatedAt: Date;
+	expiresAt?: Date; // absent on an account link, which never expires
+}
+
+const ShareSchema = new mongoose.Schema<ShareRecord>(
+	{
+		slug: { type: String, required: true, unique: true },
+		ownerId: String,
+		teamId: { type: String, required: true },
+		team: { type: mongoose.Schema.Types.Mixed, required: true },
+		expiresAt: { type: Date, expires: 0 },
+	},
+	{ timestamps: true }
+);
+// partial, so guest links never collide with each other
+ShareSchema.index(
+	{ ownerId: 1, teamId: 1 },
+	{
+		unique: true,
+		partialFilterExpression: { ownerId: { $type: 'string' } },
+	}
+);
+
+const Share =
+	(mongoose.models.Share as Model<ShareRecord> | undefined) ||
+	mongoose.model<ShareRecord>('Share', ShareSchema);
 
 // One connection attempt shared by every request (and kept across dev hot reloads). With
 // bufferCommands off, a request that skipped ahead of a pending connect would query a closed
@@ -41,4 +75,4 @@ const dbConnect = (): Promise<typeof mongoose> => {
 };
 
 export default dbConnect;
-export { User };
+export { Share, User };
