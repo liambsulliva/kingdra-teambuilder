@@ -44,7 +44,7 @@ The earlier Codex research in `docs/research` and `docs/design` was spot-checked
 | `danger-soft` | `#FDECEC` | `#2A1414` |
 
 - **Stat colors.** HP green, Atk yellow, Def orange, SpA cyan, SpD purple, Spe pink. Exact values are set in Figma and checked for contrast on both themes.
-- **Type colors.** Keep `src/lib/typeColors.json`, re-checked on dark.
+- **Type colors.** Keep `src/lib/typeColors.ts`, re-checked on dark.
 - **Icons.** Majesticons (line variant) everywhere possible. Key-row tabs use trending-up (Level), lightning-bolt (Ability), shopping-bag (Item), heart (Nature), cube (Tera) and clipboard (Moves), rendered at **16×16** in a stable hit target. Fallback set: Lucide. Keyboard shortcuts in copy use the `Keys` component, which draws one keycap per key. Icon buttons copy personal-website-v3's IconButton: glyph at 80% opacity rising to 100%, a hover fill, and a 13px tooltip below.
 - **Theme toggle.** One 16px icon button in the header shows the current choice: monitor for System (the default, which follows the device), sun for Light, moon for Dark. From System, a press goes to the opposite of the device's theme, then the device's own, then back to System. Light and Dark are saved per viewer.
 
@@ -302,3 +302,19 @@ Every existing capability has a new home. Defects noted in `docs/research/redesi
 
 - Kingdra installs as a standalone PWA: `src/app/manifest.ts`, icons in `public/icons` (192, 512, maskable 512), `src/app/apple-icon.png` and `src/app/icon.png`. All are generated from the header logo crop.
 - There is **no service worker**. The app is always online. The old cache-first worker served stale HTML for `/`, so returning visitors saw a blank page. `public/sw.js` is now a kill switch: it clears caches and unregisters itself. The root layout also unregisters any remaining registration.
+
+## 16. Public team page
+
+A shared team has a public page at `/t/<slug>`, for someone who may never have opened Kingdra. It is read-only and lives in `src/components/share/page`.
+
+- **Top.** The logo and wordmark link to the app, with no other header controls. Below them sit the team name (Stack Sans Headline, 56 px, 36 px on a phone) and the format label. A guest link adds "Link expires January 14", a UTC date. No page names the team's author.
+- **Actions.** "Copy Showdown text" copies the whole team and shows "Copied" for 2 s. "Add to my teams" is the primary action, a plain link to `/?import=<slug>`.
+- **Line-up, 1280px and up.** Six columns, with every sprite on one ground line and each set below its Pokémon. Rows stay level across the team, and their labels appear once, at the left.
+- **Narrower.** Each member is its own block with its own labels: three across from 1000 px, two across from 626 px, one below that. A phone also gets a strip of all six sprites under the actions, and each one jumps to its member.
+- **Fields.** Nickname and species, types, item, ability, Tera, moves with their types, nature, level when it isn't 100, EVs (Stat Points in Champions) and IVs that aren't 31 (DVs in Gen 1-2). A field the generation, format or casual mode lacks is left out, and so is a row no member fills.
+- **Sprites and theme.** The viewer's saved sprite set and theme apply, with B/W and the device's theme as defaults. Nothing animates except the sprites.
+- **No team.** A stopped, expired or mistyped link answers 404 with six dashed slots on the ground line, "No team at this link" and a button to open Kingdra.
+- **Weight.** The page never imports the store or the dex into the browser, which keeps its JavaScript to about a quarter of the app's. That is why it has its own sprite and type badge components.
+- **Caching.** A page renders on its first visit, outside the Clerk proxy, and is cached. Updating or stopping a link clears it. It is also checked again once a day, so the first visit after a guest link expires can still show the team, and the next one gets the 404.
+- **Preview image.** Chat apps get a 1200×630 PNG, always on white: the team name, the format, the Kingdra logo, and the static sprites standing on a line drawn in each Pokémon's type colors. A sprite that can't load is replaced by the species name. The image's address ends in the share's update time, so chat apps fetch a new one after an update.
+- **Unlisted.** The page carries `noindex`.
