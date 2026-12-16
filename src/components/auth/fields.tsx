@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
+import { Reveal } from '@/components/ui/motion-ui';
 
 const INPUT =
 	'h-8 w-full min-w-0 rounded-md border bg-bg px-3 text-base outline-none transition-colors placeholder:text-muted';
@@ -33,7 +34,10 @@ const Labelled = ({ id, label, aside, hint, children }: LabelledProps) => (
 		</label>
 		<div className='relative col-span-2 row-start-2'>{children}</div>
 		{aside && <div className='col-start-2 row-start-1'>{aside}</div>}
-		{hint && <span className='col-span-2 row-start-3 text-xs text-muted'>{hint}</span>}
+		{/* the negative margin takes back the grid's row gap, and the padding inside gives it again, so a closed hint leaves no space */}
+		<Reveal show={!!hint} grow className='col-span-2 row-start-3 -mt-2'>
+			<span className='block pt-2 text-xs text-muted'>{hint}</span>
+		</Reveal>
 	</div>
 );
 

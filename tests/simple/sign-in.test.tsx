@@ -3,7 +3,7 @@ import { AUTH_ERRORS } from '@/lib/auth/types';
 import { useStore } from '@/lib/store';
 import { MOCK } from '../helpers/authMock';
 import { auth } from '../helpers/env';
-import { button, byLabel, click, hasText, openDialog, queryByLabel, renderApp, type, waitFor } from '../helpers/render';
+import { button, byLabel, click, hasText, openDialog, queryButton, queryByLabel, renderApp, type, waitFor } from '../helpers/render';
 
 const SIGN_IN = 'Sign in to sync your teams';
 
@@ -62,6 +62,47 @@ describe('sign-in dialog', () => {
 		await waitFor(() => expect(alert()).toBe(AUTH_ERRORS.codeWrong));
 		type(byLabel('Digit 1', openDialog()!), MOCK.code);
 		await waitFor(() => expect(byLabel('Account')).toBeTruthy());
+	});
+
+	it('turns sign in into create an account in place, keeping the provider buttons and what was typed', async () => {
+		await renderApp();
+		await click(byLabel(SIGN_IN));
+		const google = byLabel('Continue with Google', openDialog()!);
+		const email = field('Email');
+		type(email, MOCK.email);
+		type(field('Password'), 'half typed');
+		expect(queryButton('Forgot password?', openDialog()!)).toBeTruthy();
+		await click(button('Create an account', openDialog()!));
+		await waitFor(() => expect(title()).toBe('Create an account'));
+		// The same elements, not new ones sliding in: nothing the two forms share moves.
+		expect(byLabel('Continue with Google', openDialog()!)).toBe(google);
+		expect(field('Email')).toBe(email);
+		expect(email.value).toBe(MOCK.email);
+		expect(field('Password').value).toBe('half typed');
+		expect(document.activeElement).toBe(email);
+		await waitFor(() => expect(queryButton('Forgot password?', openDialog()!)).toBeNull());
+		expect(hasText('Use at least 8 characters.', openDialog()!)).toBe(true);
+		await click(button('Sign in instead', openDialog()!));
+		await waitFor(() => expect(title()).toBe('Sign in'));
+		expect(byLabel('Continue with Google', openDialog()!)).toBe(google);
+		await waitFor(() => expect(hasText('Use at least 8 characters.', openDialog()!)).toBe(false));
+	});
+
+	it('narrows to the six code boxes and widens again on the way back', async () => {
+		await renderApp();
+		await click(byLabel(SIGN_IN));
+		expect(openDialog()!.style.maxWidth).toBe('420px');
+		await click(button('Create an account', openDialog()!));
+		await waitFor(() => expect(title()).toBe('Create an account'));
+		expect(openDialog()!.style.maxWidth).toBe('420px');
+		type(field('Email'), 'new-trainer@example.com');
+		type(field('Password'), 'long enough');
+		await click(button('Create account', openDialog()!));
+		await waitFor(() => expect(title()).toBe('Check your email'));
+		expect(openDialog()!.style.maxWidth).toBe('315px');
+		await click(byLabel('Back', openDialog()!));
+		await waitFor(() => expect(title()).toBe('Create an account'));
+		expect(openDialog()!.style.maxWidth).toBe('420px');
 	});
 
 	it('walks a forgotten password from the email to a new password', async () => {

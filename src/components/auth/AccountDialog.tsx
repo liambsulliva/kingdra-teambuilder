@@ -12,7 +12,7 @@ import { Avatar } from './AccountMenu';
 import { PasswordField } from './fields';
 import { LockGlyph, PROVIDERS } from './glyphs';
 
-export const ACCOUNT_WIDTH = 315;
+export const ACCOUNT_WIDTH = 460;
 
 export type AccountView = 'main' | 'password' | 'delete';
 

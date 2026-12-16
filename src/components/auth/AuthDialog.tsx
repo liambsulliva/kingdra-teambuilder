@@ -3,14 +3,23 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
-import { ViewSwap } from '@/components/ui/motion-ui';
+import { Reveal, SwapText, ViewSwap } from '@/components/ui/motion-ui';
 import { Dialog } from '@/components/shell/Dialogs';
 import { errorMarks, type AuthFlow, type AuthProvider, type AuthView } from '@/lib/auth/types';
 import { CODE_LENGTH, CodeBoxes, PasswordField, TextField } from './fields';
 import { PROVIDERS } from './glyphs';
 
+const AUTH_WIDTH = 420;
 // 315 px leaves room for exactly six square code boxes and their gaps
-export const AUTH_WIDTH = 315;
+const CODE_WIDTH = 315;
+
+const isCodeView = (view: AuthView) =>
+	view === 'verifyEmail' || view === 'deviceCode' || view === 'resetCode';
+// sign in and create an account are one form that changes in place, so nothing they share moves between them
+const isEntryView = (view: AuthView) => view === 'signIn' || view === 'signUp';
+
+export const authWidth = (view: AuthView) =>
+	isCodeView(view) ? CODE_WIDTH : AUTH_WIDTH;
 
 const TITLES: Record<AuthView, string> = {
 	signIn: 'Sign in',
@@ -121,7 +130,7 @@ export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
 	if (view !== flow.view) {
 		setDir(DEPTH[flow.view] >= DEPTH[view] ? 1 : -1);
 		setView(flow.view);
-		setPassword('');
+		if (!isEntryView(view) || !isEntryView(flow.view)) setPassword('');
 		setCode('');
 	}
 	// a refused code empties the boxes, and the new key puts the cursor back in the first one
@@ -168,11 +177,8 @@ export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
 		/>
 	);
 
-	const isCodeView =
-		view === 'verifyEmail' || view === 'deviceCode' || view === 'resetCode';
-
 	return (
-		<ViewSwap id={view} dir={dir}>
+		<ViewSwap id={isEntryView(view) ? 'entry' : view} dir={dir}>
 			<form
 				noValidate
 				className='flex flex-col gap-5'
@@ -181,7 +187,7 @@ export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
 					if (!isBusy) void actions[view]();
 				}}
 			>
-				{(view === 'signIn' || view === 'signUp') && (
+				{isEntryView(view) && (
 					<>
 						<Providers flow={flow} />
 						<Or />
@@ -195,14 +201,14 @@ export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
 								view === 'signUp' ? 'Use at least 8 characters.' : undefined
 							}
 							aside={
-								view === 'signIn' && (
+								<Reveal show={view === 'signIn'} className='flex'>
 									<TextLink
 										onClick={() => flow.go('resetRequest')}
 										className='text-muted hover:text-fg'
 									>
 										Forgot password?
 									</TextLink>
-								)
+								</Reveal>
 							}
 							value={password}
 							onChange={typing(setPassword)}
@@ -211,9 +217,15 @@ export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
 						<FormError message={flow.error} />
 						<div className='flex flex-wrap items-center gap-2 pt-1'>
 							<TextLink
-								onClick={() => flow.go(view === 'signIn' ? 'signUp' : 'signIn')}
+								onClick={(e) => {
+									flow.go(view === 'signIn' ? 'signUp' : 'signIn');
+									// the link becomes its opposite under the cursor, so typing carries on from the email
+									e.currentTarget.form?.querySelector('input')?.focus();
+								}}
 							>
-								{view === 'signIn' ? 'Create an account' : 'Sign in instead'}
+								<SwapText>
+									{view === 'signIn' ? 'Create an account' : 'Sign in instead'}
+								</SwapText>
 							</TextLink>
 							<span className='flex-1' />
 							<Button
@@ -222,14 +234,16 @@ export const AuthBody = ({ flow, seed }: AuthBodyProps) => {
 								icon='sign-in'
 								disabled={isBusy || !email.trim() || !password}
 							>
-								{view === 'signIn'
-									? label('Sign in', 'Signing in')
-									: label('Create account', 'Creating')}
+								<SwapText>
+									{view === 'signIn'
+										? label('Sign in', 'Signing in')
+										: label('Create account', 'Creating')}
+								</SwapText>
 							</Button>
 						</div>
 					</>
 				)}
-				{isCodeView && (
+				{isCodeView(view) && (
 					<>
 						<p className='text-base text-muted'>
 							Enter the code sent to
@@ -335,7 +349,7 @@ export const AuthDialog = ({ open, onClose, flow }: AuthDialogProps) => {
 			onClose={close}
 			onBack={authBack(flow)}
 			title={<AuthTitle view={flow.view} />}
-			width={AUTH_WIDTH}
+			width={authWidth(flow.view)}
 			shake={flow.failures}
 		>
 			<AuthBody flow={flow} />

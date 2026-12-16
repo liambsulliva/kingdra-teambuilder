@@ -61,6 +61,7 @@ export function Dialog({
 	title: React.ReactNode;
 	children: React.ReactNode;
 	footer?: React.ReactNode;
+	/** The widest it gets, in px. Changing it while open glides to the new width. */
 	width?: number;
 	/** Shakes the dialog each time this goes up, for a refused form. */
 	shake?: number;
@@ -97,7 +98,7 @@ export function Dialog({
 			}}
 			onClose={(e) => e.target === ref.current && wantOpen.current && (onBack ?? onClose)()}
 			onClick={(e) => e.target === ref.current && onClose()}
-			className={`visible m-auto max-h-[90vh] w-[calc(100vw-32px)] p-0 backdrop:bg-fg/25 open:animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)] has-[dialog[open]]:invisible ${DIALOG_CARD}`}
+			className={`visible m-auto max-h-[90vh] w-[calc(100vw-32px)] p-0 backdrop:bg-fg/25 open:animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)] has-[dialog[open]]:invisible ${reduced ? '' : 'transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'} ${DIALOG_CARD}`}
 			style={{ maxWidth: width }}
 		>
 			{open && (
