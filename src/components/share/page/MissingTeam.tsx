@@ -10,12 +10,12 @@ const MissingTeam = () => (
 		<main className='px-4 pt-14 md:px-6 min-[1280px]:px-8'>
 			<div
 				aria-hidden
-				className='flex max-w-[560px] justify-between gap-3 border-b border-fg'
+				className='flex max-w-[560px] justify-between gap-3 border-b border-line'
 			>
 				{Array.from({ length: MAX_TEAM_SIZE }, (_, index) => (
 					<span
 						key={index}
-						className='aspect-square max-w-[72px] flex-1 rounded-t-lg border border-b-0 border-dashed border-line-strong'
+						className='aspect-square max-w-[72px] flex-1 rounded-t-lg border border-b-0 border-dashed border-line-strong/60'
 					/>
 				))}
 			</div>

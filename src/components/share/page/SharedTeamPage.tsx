@@ -4,8 +4,8 @@ import { formatLabel } from '@/lib/dex';
 import type { SharedTeam } from '@/lib/share';
 import { exportTeam } from '@/lib/showdown';
 import CopyTeamButton from './CopyTeamButton';
-import MemberColumn, { spriteSources } from './MemberColumn';
-import MemberSprite from './MemberSprite';
+import MemberColumn, { speciesRef } from './MemberColumn';
+import MemberIcon from './MemberIcon';
 import SiteBar from './SiteBar';
 import { memberRows } from './memberRows';
 
@@ -54,20 +54,18 @@ const SharedTeamPage = ({ slug, team, expiresAt }: SharedTeam) => {
 
 				{team.members.length > 1 && (
 					<nav
+						data-member-nav
 						aria-label='Team members'
-						className='mt-7 grid grid-cols-6 border-b border-fg md:hidden'
+						className='mt-7 grid grid-cols-6 border-b border-line md:hidden'
 					>
 						{team.members.map((member, index) => (
 							<a
 								key={member.uid}
 								href={`#${anchors[index]}`}
 								aria-label={member.name || member.species}
-								className='flex h-[56px] items-end justify-center'
+								className='flex h-[56px] items-end justify-center pb-2'
 							>
-								<MemberSprite
-									sources={spriteSources(team, member)}
-									className='size-[48px] object-bottom'
-								/>
+								<MemberIcon species={speciesRef(team, member)} />
 							</a>
 						))}
 					</nav>

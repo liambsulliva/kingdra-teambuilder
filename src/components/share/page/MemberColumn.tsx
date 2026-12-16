@@ -11,14 +11,18 @@ import StaticTypeBadge from './StaticTypeBadge';
 import { findSpecies } from './dexFallback';
 import type { MemberRow, RowValue } from './memberRows';
 
-export const spriteSources = (team: Team, member: PokemonSet) => {
+export const speciesRef = (team: Team, member: PokemonSet) => {
 	const species = findSpecies(team, member.species);
-	const ref = {
+	return {
 		name: species?.name ?? member.species,
 		num: species?.num ?? 0,
 		forme: species?.forme,
 		baseSpecies: species?.baseSpecies,
 	};
+};
+
+const spriteSources = (team: Team, member: PokemonSet) => {
+	const ref = speciesRef(team, member);
 	return {
 		bw: cardSources(ref, 'bw', false, member.shiny),
 		xy: cardSources(ref, 'xy', false, member.shiny),
@@ -109,8 +113,8 @@ const MemberColumn = ({ team, member, rows, id }: MemberColumnProps) => {
 			aria-labelledby={`${id}-name`}
 			className='group/member min-w-0 scroll-mt-4 min-[1280px]:row-span-full min-[1280px]:grid min-[1280px]:grid-rows-subgrid'
 		>
-			<div className='flex items-end gap-4 border-b border-line-strong pb-3 min-[1280px]:contents'>
-				<div className='flex shrink-0 items-end min-[1280px]:-mr-5 min-[1280px]:h-[112px] min-[1280px]:border-b min-[1280px]:border-fg min-[1280px]:group-last/member:mr-0'>
+			<div className='flex items-end gap-4 border-b border-line pb-3 min-[1280px]:contents'>
+				<div className='flex shrink-0 items-end min-[1280px]:-mr-5 min-[1280px]:h-[112px] min-[1280px]:border-b min-[1280px]:border-line min-[1280px]:group-last/member:mr-0'>
 					<MemberSprite
 						sources={spriteSources(team, member)}
 						className='size-[72px] object-bottom md:size-[96px] min-[1280px]:size-[112px] min-[1280px]:object-left-bottom'

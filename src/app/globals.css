@@ -259,6 +259,13 @@ button:not(:disabled),
 	display: none;
 }
 
+/* Tapping a sprite at the top of a shared team pans down to that Pokémon. */
+@media (prefers-reduced-motion: no-preference) {
+	html:has([data-member-nav]) {
+		scroll-behavior: smooth;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
