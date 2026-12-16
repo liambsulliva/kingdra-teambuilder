@@ -8,6 +8,7 @@ import { formatsForGen } from '@/lib/dex';
 import { importSet, importTeams } from '@/lib/showdown';
 import type { Mode } from '@/lib/model';
 import { useOpenTeam, useSelectedMember, useStore } from '@/lib/store';
+import { DeleteSharedDialog, ShareDialog } from '@/components/share/dialog/ShareDialog';
 import { DraftSetupDialog, ReleasePickDialog } from '@/components/draft/DraftDialogs';
 
 export function Dialog({
@@ -340,6 +341,8 @@ export function Dialogs() {
 			<ImportDialog kind='set' />
 			<DraftSetupDialog />
 			<ReleasePickDialog />
+			<ShareDialog />
+			<DeleteSharedDialog />
 		</>
 	);
 }

@@ -7,7 +7,7 @@ import { savedLibrary, useOpenTeam, useStore, type Validation } from './store';
 import { MERGED_QUERY, MOBILE_QUERY } from './breakpoints';
 import { cachedMoveIndex, moveIndex } from './dex';
 import { draftIssues } from './draft/draft';
-import { loadShared, type SharedResult } from './shareApi';
+import { byTeam, listLinks, loadShared, readGuestLinks, type SharedResult } from './shareApi';
 
 const LOCAL_KEY = 'kingdra.library.v2';
 const GUEST_KEY = 'kingdra.guest-unsynced';
@@ -104,6 +104,8 @@ export function usePersistence() {
 	const early = useRef<Promise<Loaded> | null>(null);
 	/** Writes a save still waiting out its delay. */
 	const flushSave = useRef(() => {});
+	const resetShareLinks = useStore((s) => s.resetShareLinks);
+	const loadShareLinks = useStore((s) => s.loadShareLinks);
 	const shared = useRef<Promise<SharedResult> | null>(null);
 
 	const landShared = async () => {
@@ -127,6 +129,8 @@ export function usePersistence() {
 		mode.current = null;
 		hydrate(readLocal() ?? emptyLibrary());
 		setSave('local');
+		resetShareLinks('guest');
+		loadShareLinks(readGuestLinks());
 		mode.current = 'guest';
 		void landShared();
 	};
@@ -137,6 +141,7 @@ export function usePersistence() {
 		const mine = ++attempt.current;
 		mode.current = null;
 		setSave('saving');
+		resetShareLinks('account');
 		const result = await request;
 		if (mine !== attempt.current) return 'stale';
 		if (!result.ok) return result.status;
@@ -170,6 +175,10 @@ export function usePersistence() {
 		storage.remove(GUEST_KEY);
 		storage.remove(LOCAL_KEY);
 		mode.current = 'account';
+		// without the list the dialog still works, because creating a link returns the one the team has
+		listLinks()
+			.then((links) => mine === attempt.current && loadShareLinks(byTeam(links)))
+			.catch(() => undefined);
 		// Edits made while the merge was saving still need saving.
 		// Resuming Draft Mode rebuilds the object but changes nothing saved; only an edit moves updatedAt.
 		const latest = savedLibrary(useStore.getState());

@@ -71,7 +71,8 @@ describe('desktop app, everyday flows', () => {
 	it('copies the open team as Showdown text', async () => {
 		await renderApp();
 		await click(byName('Add Garchomp'));
-		await click(byLabel('Copy as Showdown text'));
+		await click(byLabel('Share team'));
+		await click(button('Copy Showdown text', openDialog()!));
 		await flush();
 		expect(clipboard.text).toContain('Garchomp');
 		expect(s().toasts.at(-1)?.message).toBe('Team 1 copied as Showdown text');

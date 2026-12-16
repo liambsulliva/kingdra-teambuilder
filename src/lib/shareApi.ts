@@ -58,3 +58,31 @@ export const loadShared = async (slug: string): Promise<SharedResult> => {
 			: 'failed';
 	}
 };
+
+const GUEST_LINKS_KEY = 'kingdra.guestLinks';
+
+export type ShareLinks = Record<string, ShareLink>;
+
+export const isLive = ({ expiresAt }: ShareLink) =>
+	expiresAt === undefined || expiresAt > Date.now();
+
+export const byTeam = (links: ShareLink[]): ShareLinks =>
+	Object.fromEntries(links.map((link) => [link.teamId, link]));
+
+export const readGuestLinks = (): ShareLinks => {
+	try {
+		const saved = JSON.parse(localStorage.getItem(GUEST_LINKS_KEY) ?? '[]');
+		return byTeam((saved as ShareLink[]).filter(isLive));
+	} catch {
+		return {};
+	}
+};
+
+export const saveGuestLink = (link: ShareLink) => {
+	const links = { ...readGuestLinks(), [link.teamId]: link };
+	try {
+		localStorage.setItem(GUEST_LINKS_KEY, JSON.stringify(Object.values(links)));
+	} catch {
+		// full or blocked storage forgets the link on reload
+	}
+};
