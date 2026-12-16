@@ -267,7 +267,7 @@ describe('signed-in account library', () => {
 		await renderApp();
 		// Exactly "Saved": the guest label, "Saved in this browser", would also contain it.
 		expect(document.querySelector('header [aria-live]')!.textContent).toBe('Saved');
-		expect(document.querySelector('[data-testid="user-button"]')).toBeTruthy();
+		expect(document.querySelector('header [aria-label="Account"]')).toBeTruthy();
 		s().createTeam({ name: 'Pending' });
 		await flush(1);
 		expect(hasText('Saving')).toBe(true);

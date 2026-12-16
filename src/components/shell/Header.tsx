@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ClerkFailed, Show, SignInButton, UserButton } from '@clerk/nextjs';
+import { ClerkFailed, Show } from '@clerk/nextjs';
+import { AccountDialog } from '@/components/auth/AccountDialog';
+import { AccountMenu } from '@/components/auth/AccountMenu';
+import { AuthDialog } from '@/components/auth/AuthDialog';
+import { useClerkAccount } from '@/lib/auth/clerkAccount';
+import { useClerkAuthFlow } from '@/lib/auth/clerkFlow';
+import { useProviderRefusal } from '@/lib/auth/providerRefusal';
 import { IconButton } from '@/components/ui/IconButton';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useStore, type SaveStatus } from '@/lib/store';
@@ -203,7 +209,31 @@ export function DraftToggle({ tooltip }: { tooltip?: 'below' | 'none' }) {
 	return <IconButton icon='draft' label='Draft mode (experimental)' selected={on} onClick={() => setDraftMode(!on)} tooltip={tooltip} />;
 }
 
+const SignIn = () => {
+	const [isOpen, setIsOpen] = useState(false);
+	const flow = useClerkAuthFlow(() => setIsOpen(false));
+	return (
+		<>
+			<IconButton icon='account' label='Sign in to sync your teams' tooltipAlign='end' onClick={() => setIsOpen(true)} />
+			<AuthDialog open={isOpen} onClose={() => setIsOpen(false)} flow={flow} />
+		</>
+	);
+};
+
+const SignedIn = () => {
+	const [isManaging, setIsManaging] = useState(false);
+	const account = useClerkAccount();
+	if (!account) return null;
+	return (
+		<>
+			<AccountMenu account={account} onManage={() => setIsManaging(true)} />
+			<AccountDialog open={isManaging} onClose={() => setIsManaging(false)} account={account} />
+		</>
+	);
+};
+
 export function Account() {
+	useProviderRefusal();
 	return (
 		<>
 			{/* Clerk renders nothing until it loads. If it can't (a live key on a host its instance refuses), say so
@@ -212,14 +242,10 @@ export function Account() {
 				<IconButton icon='account' label="Sign-in isn't available on this deployment" tooltipAlign='end' disabled />
 			</ClerkFailed>
 			<Show when='signed-out'>
-				<SignInButton mode='modal'>
-					<IconButton icon='account' label='Sign in to sync your teams' tooltipAlign='end' />
-				</SignInButton>
+				<SignIn />
 			</Show>
 			<Show when='signed-in'>
-				<span className='inline-flex size-8 items-center justify-center'>
-					<UserButton appearance={{ elements: { avatarBox: { width: 20, height: 20 } } }} />
-				</span>
+				<SignedIn />
 			</Show>
 		</>
 	);

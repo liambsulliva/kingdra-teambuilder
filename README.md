@@ -80,7 +80,7 @@ The card shows the whole line, branches included. Click another stage to change 
 The header switches between System, light and dark themes, where System follows your device's setting, and between two card sprite sets: Black/White animated sprites or Showdown's X/Y-style 3D models. "Enable fancy animations" turns off the large motion: the team-switch walk, the card-view fall and shatter, the jump onto the card and the card hinge. With the system's reduced-motion setting on, most motion becomes a short fade (see [Known issues](#known-issues)).
 
 **Autosave.**
-Guests save to `localStorage`. Signed-in users save to MongoDB, authenticated with Clerk. The header shows "Saved in this browser", "Saved" or "Not saved", and Kingdra reports a failed save instead of dropping it.
+Guests save to `localStorage`. Signed-in users save to MongoDB, authenticated with Clerk. You sign in with an email and password, Google or Discord, in Kingdra's own dialog. The account menu changes your password, connects or disconnects Google and Discord, and deletes your account along with every team saved to it. The header shows "Saved in this browser", "Saved" or "Not saved", and Kingdra reports a failed save instead of dropping it.
 
 ## Requirements
 
