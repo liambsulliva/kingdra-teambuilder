@@ -199,7 +199,7 @@ All motion respects `prefers-reduced-motion`; with it on, everything becomes a c
   - **Party:** the card with the party row pinned under it.
   - **Browse:** Suggestions and Box, with search. Role (Competitive only) and Support sit side by side on one row under the search field, above the tier tabs.
 - **Editor.** Slides up as a sheet over Party when a key row, a move slot, a type badge (matchups) or More details is tapped. It is 80% of the screen tall on every tab, so it never resizes as tabs change. A choice (a move, ability, item, Tera type, level preset or any other pick) drags it back down to the card; typing a level does not. Dismissing it and tapping the same row opens it again.
-- **Safe areas.** The header starts below the status bar and the tab bar keeps its 72 px above the home indicator, so nothing sits under the system UI.
+- **Safe areas.** The header starts below the status bar and the tab bar keeps its 72 px above the home indicator, so nothing sits under the system UI. The whole mobile app is fixed to the screen, so only the lists inside it scroll.
 - **Touch.**
   - Long-press picks up an icon for dragging, with the same rules as desktop.
   - Long-press without moving opens an action sheet with the member's name and types: put on the card, move to Box, remove. Only the open team's members have one.

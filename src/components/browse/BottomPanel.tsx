@@ -218,7 +218,7 @@ export const CandidateCard = memo(function CandidateCard({
 			{...listeners}
 			{...attributes}
 			onClick={() => addAndLand(() => addMember(species))}
-			className={`${cardLook} drag-source transition-colors ${wide ? 'w-full' : 'w-[180px] merged:w-[250px]'} ${isDragging ? 'border-dashed border-line-strong opacity-[0.33]' : 'border-line hover:border-line-strong'}`}
+			className={`${cardLook} drag-source relative transition-colors ${wide ? 'w-full' : 'w-[180px] merged:w-[250px]'} ${isDragging ? 'border-dashed border-line-strong opacity-[0.33]' : 'border-line hover:border-line-strong'}`}
 		>
 			<span className='sr-only'>Add </span>
 			<CandidateBody

@@ -270,7 +270,8 @@ export function MobileApp() {
 	};
 	const tabs: [TabId, IconName, string][] = [['teams', 'teams', 'Teams'], ['party', 'party', 'Party'], ['browse', 'browse', 'Browse']];
 	return (
-		<div className='flex h-dvh flex-col overflow-hidden'>
+		// fixed, so nothing inside can make the page itself taller and scroll the tab bar away
+		<div data-mobile-app className='fixed inset-x-0 top-0 flex h-dvh flex-col overflow-hidden'>
 			<header className='flex h-[52px] shrink-0 items-center gap-1 border-b border-line pl-4 pr-2'>
 				<span className='flex items-center gap-2'>
 					<Logo size={32} />

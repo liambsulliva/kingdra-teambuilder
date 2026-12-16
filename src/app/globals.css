@@ -259,6 +259,13 @@ button:not(:disabled),
 	display: none;
 }
 
+/* iOS bounces the whole page of an installed app, tab bar included, even when there is nothing to scroll. */
+@media (display-mode: standalone) {
+	html:has([data-mobile-app]) {
+		overscroll-behavior: none;
+	}
+}
+
 /* Tapping a sprite at the top of a shared team pans down to that Pokémon. */
 @media (prefers-reduced-motion: no-preference) {
 	html:has([data-member-nav]) {
