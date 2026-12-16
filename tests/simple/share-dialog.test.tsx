@@ -335,6 +335,15 @@ describe('sharing as a guest', () => {
 		expect(calls('PUT', '/api/shares')).toHaveLength(0);
 	});
 
+	it('gives the same expiry day as the public page, which uses UTC', async () => {
+		const expiresAt = Date.UTC(new Date().getFullYear() + 1, 0, 15, 2);
+		const link = linkFor(library.teams[0], 'slugAAAAAA', { expiresAt });
+		localStorage.setItem('kingdra.guestLinks', JSON.stringify([link]));
+		await renderApp();
+		await share();
+		expect(says('Expires Jan 15')).toBe(true);
+	});
+
 	it('forgets an expired link', async () => {
 		const old = linkFor(library.teams[0], 'slugAAAAAA', { expiresAt: 1 });
 		localStorage.setItem('kingdra.guestLinks', JSON.stringify([old]));

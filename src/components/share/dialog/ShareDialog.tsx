@@ -23,10 +23,11 @@ const REASONS: Record<number, string> = {
 	429: 'Too many requests, try again later',
 };
 
-const dayOf = (time: number) =>
+const dayOf = (time: number, timeZone?: string) =>
 	new Date(time).toLocaleDateString(undefined, {
 		month: 'short',
 		day: 'numeric',
+		timeZone,
 	});
 
 const whenOf = (time: number) =>
@@ -236,7 +237,9 @@ export const ShareDialog = () => {
 			</Dialog>
 		);
 
-	const expiry = link.expiresAt !== undefined ? dayOf(link.expiresAt) : '';
+	// the public page is cached once for every viewer, so it gives this day in UTC too
+	const expiry =
+		link.expiresAt !== undefined ? dayOf(link.expiresAt, 'UTC') : '';
 	const status = () => {
 		if (isStale)
 			return isGuest
