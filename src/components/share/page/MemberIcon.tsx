@@ -5,7 +5,7 @@ import {
 	type SpeciesRef,
 } from '@/lib/sprites';
 
-const SIZE = 40;
+const SIZE = 32; // the party row's icon size
 
 const MemberIcon = ({ species }: { species: SpeciesRef }) => {
 	const sprite = iconSprite(species);

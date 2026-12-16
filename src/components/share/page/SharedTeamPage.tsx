@@ -56,14 +56,14 @@ const SharedTeamPage = ({ slug, team, expiresAt }: SharedTeam) => {
 					<nav
 						data-member-nav
 						aria-label='Team members'
-						className='mt-7 grid grid-cols-6 md:hidden'
+						className='mt-4 flex md:hidden'
 					>
 						{team.members.map((member, index) => (
 							<a
 								key={member.uid}
 								href={`#${anchors[index]}`}
 								aria-label={member.name || member.species}
-								className='flex h-[56px] items-end justify-center'
+								className='w-[35px] py-1'
 							>
 								<MemberIcon species={speciesRef(team, member)} />
 							</a>
