@@ -30,7 +30,7 @@ const SharedTeamPage = ({ slug, team, expiresAt }: SharedTeam) => {
 						<h1 className='-ml-0.5 font-head text-[36px] font-semibold leading-10 tracking-[-0.035em] [overflow-wrap:anywhere] md:-ml-[3px] md:text-[56px] md:leading-[60px]'>
 							{team.name}
 						</h1>
-						<div className='flex flex-wrap gap-x-4 text-md text-muted md:flex-col md:pt-2'>
+						<div className='text-md text-muted md:pt-2'>
 							<p>{formatLabel(team)}</p>
 							{expiresAt !== undefined && (
 								<p>Link expires {dayOf(expiresAt)}</p>
