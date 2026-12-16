@@ -1,7 +1,6 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { SLUG_PATTERN, sharePath } from '@/lib/share';
+import { SLUG_PATTERN } from '@/lib/share';
 import { deleteLink, getShare, isOwner, updateLink } from '@/lib/shareStore';
 import { fail } from '../fail';
 import { readTeam } from '../readTeam';
@@ -11,12 +10,6 @@ interface Context {
 }
 
 const notFound = () => fail(404, 'Link not found');
-
-//* clears the cached page and the preview image, whose address ends in the previous update time
-const refresh = (slug: string, previousUpdatedAt: number) => {
-	revalidatePath(sharePath(slug));
-	revalidatePath(`${sharePath(slug)}/opengraph-image/${previousUpdatedAt}`);
-};
 
 const refuse = async (userId: string, slug: string) => {
 	if (await isOwner(userId, slug))
@@ -38,10 +31,8 @@ export const PUT = async (request: Request, { params }: Context) => {
 	if (!SLUG_PATTERN.test(slug)) return notFound();
 	const team = await readTeam(request);
 	if (!team) return fail(400, 'Invalid team');
-	const updated = await updateLink(userId, slug, team);
-	if (!updated) return refuse(userId, slug);
-	refresh(slug, updated.previousUpdatedAt);
-	return NextResponse.json({ link: updated.link });
+	const link = await updateLink(userId, slug, team);
+	return link ? NextResponse.json({ link }) : refuse(userId, slug);
 };
 
 export const DELETE = async (_request: Request, { params }: Context) => {
@@ -49,8 +40,7 @@ export const DELETE = async (_request: Request, { params }: Context) => {
 	if (!userId) return fail(401, 'Unauthorized');
 	const { slug } = await params;
 	if (!SLUG_PATTERN.test(slug)) return notFound();
-	const previousUpdatedAt = await deleteLink(userId, slug);
-	if (previousUpdatedAt === null) return refuse(userId, slug);
-	refresh(slug, previousUpdatedAt);
-	return new NextResponse(null, { status: 204 });
+	return (await deleteLink(userId, slug))
+		? new NextResponse(null, { status: 204 })
+		: refuse(userId, slug);
 };

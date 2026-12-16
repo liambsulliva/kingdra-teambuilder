@@ -28,6 +28,7 @@ export interface ShareRecord {
 	createdAt: Date;
 	updatedAt: Date;
 	expiresAt?: Date; // absent on an account link, which never expires
+	deletedAt?: Date; // set while the owner's account is being deleted
 }
 
 const ShareSchema = new mongoose.Schema<ShareRecord>(
@@ -37,6 +38,7 @@ const ShareSchema = new mongoose.Schema<ShareRecord>(
 		teamId: { type: String, required: true },
 		team: { type: mongoose.Schema.Types.Mixed, required: true },
 		expiresAt: { type: Date, expires: 0 },
+		deletedAt: { type: Date, expires: 24 * 60 * 60 },
 	},
 	{ timestamps: true }
 );
