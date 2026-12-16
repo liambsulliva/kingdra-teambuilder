@@ -3,7 +3,7 @@ import { act } from 'react';
 import { exportTeam } from '@/lib/showdown';
 import { newSet, type Library } from '@/lib/model';
 import { useStore } from '@/lib/store';
-import { auth, clipboard, mockApi, seedLocalLibrary } from '../helpers/env';
+import { auth, clipboard, mockApi, seedLocalLibrary, setViewport } from '../helpers/env';
 import { allByLabel, blur, button, byLabel, byName, click, flush, hasText, key, openDialog, queryButton, queryByLabel, renderApp, select, type, waitFor } from '../helpers/render';
 import { buildStressLibrary, clone, type StressLibrary } from '../fixtures/library';
 
@@ -462,12 +462,23 @@ describe('import team dialog', () => {
 });
 
 describe('header', () => {
-	it('toggles the theme both ways and remembers it', async () => {
-		await click(byLabel('Dark mode'));
-		expect(document.documentElement.dataset.theme).toBe('dark');
-		await click(byLabel('Light mode'));
-		expect(document.documentElement.dataset.theme).toBe('light');
-		expect(localStorage.getItem('kingdra.theme')).toBe('light');
+	it.each([
+		{ device: 'light', order: ['Dark', 'Light'] },
+		{ device: 'dark', order: ['Light', 'Dark'] },
+	])('steps the theme from System through $order and back on a $device device', async ({ device, order }) => {
+		setViewport({ dark: device === 'dark' });
+		await flush();
+		let current = 'System';
+		for (const next of order) {
+			await click(byLabel(`Theme: ${current}`));
+			expect(document.documentElement.dataset.theme).toBe(next.toLowerCase());
+			expect(localStorage.getItem('kingdra.theme')).toBe(next.toLowerCase());
+			current = next;
+		}
+		await click(byLabel(`Theme: ${current}`));
+		expect(byLabel('Theme: System')).toBeTruthy();
+		expect(document.documentElement.dataset.theme).toBeUndefined();
+		expect(localStorage.getItem('kingdra.theme')).toBeNull();
 	});
 
 	it('switches card sprites and marks the choice', async () => {

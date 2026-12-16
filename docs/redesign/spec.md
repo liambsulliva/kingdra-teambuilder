@@ -46,7 +46,7 @@ The earlier Codex research in `docs/research` and `docs/design` was spot-checked
 - **Stat colors.** HP green, Atk yellow, Def orange, SpA cyan, SpD purple, Spe pink. Exact values are set in Figma and checked for contrast on both themes.
 - **Type colors.** Keep `src/lib/typeColors.json`, re-checked on dark.
 - **Icons.** Majesticons (line variant) everywhere possible. Key-row tabs use trending-up (Level), lightning-bolt (Ability), shopping-bag (Item), heart (Nature), cube (Tera) and clipboard (Moves), rendered at **16×16** in a stable hit target. Fallback set: Lucide. Keyboard shortcuts in copy use the `Keys` component, which draws one keycap per key. Icon buttons copy personal-website-v3's IconButton: glyph at 80% opacity rising to 100%, a hover fill, and a 13px tooltip below.
-- **Light/dark toggle.** 16px sun/moon icon in the header.
+- **Theme toggle.** One 16px icon button in the header shows the current choice: monitor for System (the default, which follows the device), sun for Light, moon for Dark. From System, a press goes to the opposite of the device's theme, then the device's own, then back to System. Light and Dark are saved per viewer.
 
 ## 2. Pokémon imagery
 

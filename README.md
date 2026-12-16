@@ -77,7 +77,7 @@ The card shows the whole line, branches included. Click another stage to change 
 - 650 px and below: a bottom tab bar switches between Teams, Party and Browse. Editors open as sheets, and a long press on a party member opens its actions.
 
 **Themes, sprites and motion.**
-The header switches between light and dark themes and between two card sprite sets: Black/White animated sprites or Showdown's X/Y-style 3D models. "Enable fancy animations" turns off the large motion: the team-switch walk, the card-view fall and shatter, the jump onto the card and the card hinge. With the system's reduced-motion setting on, most motion becomes a short fade (see [Known issues](#known-issues)).
+The header switches between System, light and dark themes, where System follows your device's setting, and between two card sprite sets: Black/White animated sprites or Showdown's X/Y-style 3D models. "Enable fancy animations" turns off the large motion: the team-switch walk, the card-view fall and shatter, the jump onto the card and the card hinge. With the system's reduced-motion setting on, most motion becomes a short fade (see [Known issues](#known-issues)).
 
 **Autosave.**
 Guests save to `localStorage`. Signed-in users save to MongoDB, authenticated with Clerk. The header shows "Saved in this browser", "Saved" or "Not saved", and Kingdra reports a failed save instead of dropping it.

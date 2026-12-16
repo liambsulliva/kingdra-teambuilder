@@ -9,7 +9,7 @@ export const auth = { isLoaded: true, isSignedIn: false, failed: false };
 (globalThis as unknown as { __auth: typeof auth }).__auth = auth;
 
 /** Which media queries match. Defaults to a desktop that prefers reduced motion, so choreography resolves at once. */
-export const viewport = { mobile: false, merged: false, reducedMotion: true };
+export const viewport = { mobile: false, merged: false, reducedMotion: true, dark: false };
 
 const listeners = new Set<() => void>();
 
@@ -17,11 +17,13 @@ function matchMedia(query: string): MediaQueryList {
 	const matches = () =>
 		query.includes('prefers-reduced-motion')
 			? viewport.reducedMotion
-			: query.includes('max-width: 650px')
-				? viewport.mobile
-				: query.includes('min-width: 651px')
-					? viewport.merged
-					: false;
+			: query.includes('prefers-color-scheme: dark')
+				? viewport.dark
+				: query.includes('max-width: 650px')
+					? viewport.mobile
+					: query.includes('min-width: 651px')
+						? viewport.merged
+						: false;
 	return {
 		get matches() {
 			return matches();
@@ -119,7 +121,7 @@ export function resetEnv() {
 	auth.isLoaded = true;
 	auth.isSignedIn = false;
 	auth.failed = false;
-	Object.assign(viewport, { mobile: false, merged: false, reducedMotion: true });
+	Object.assign(viewport, { mobile: false, merged: false, reducedMotion: true, dark: false });
 	listeners.clear();
 	routes = [];
 	fetchCalls.length = 0;

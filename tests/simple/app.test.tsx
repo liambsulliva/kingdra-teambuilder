@@ -77,9 +77,9 @@ describe('desktop app, everyday flows', () => {
 		expect(s().toasts.at(-1)?.message).toBe('Team 1 copied as Showdown text');
 	});
 
-	it('toggles dark mode and the card sprite set', async () => {
+	it('switches to dark mode and the card sprite set', async () => {
 		await renderApp();
-		await click(byLabel('Dark mode'));
+		await click(byLabel('Theme: System'));
 		expect(document.documentElement.dataset.theme).toBe('dark');
 		expect(localStorage.getItem('kingdra.theme')).toBe('dark');
 		await click(button('X/Y'));

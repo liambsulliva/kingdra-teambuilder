@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { IconButton } from '@/components/ui/IconButton';
 import { SearchField, Select, Tab } from '@/components/ui/controls';
 import { TypeBadge } from '@/components/ui/TypeBadge';
 import { PokemonIcon } from '@/components/pokemon/PokemonIcon';
-import { Account, DraftToggle, Logo, MotionToggle, SpriteToggle, useTheme } from '@/components/shell/Header';
+import { Account, DraftToggle, Logo, MotionToggle, SpriteToggle, ThemeToggle } from '@/components/shell/Header';
 import { TeamLibrary } from '@/components/library/TeamLibrary';
 import { Workspace } from '@/components/workspace/Workspace';
 import { Inspector } from '@/components/inspector/Inspector';
@@ -211,7 +210,6 @@ function StockBrowse({ onParty }: { onParty: () => void }) {
 
 export function MobileApp() {
 	const [tab, setTab] = useState<TabId>('party');
-	const { theme, toggle } = useTheme();
 	const team = useOpenTeam();
 	const member = useSelectedMember();
 	const openTeamId = useStore((s) => s.openTeamId);
@@ -282,7 +280,7 @@ export function MobileApp() {
 				<SpriteToggle />
 				<DraftToggle tooltip='none' />
 				<MotionToggle tooltip='none' />
-				<IconButton icon={theme === 'dark' ? 'sun' : 'moon'} label={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={toggle} tooltip='none' />
+				<ThemeToggle tooltip='none' />
 				<Account />
 			</header>
 			{tab === 'party' && (

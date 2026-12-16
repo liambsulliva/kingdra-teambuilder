@@ -41,7 +41,7 @@ describe('phone layout', () => {
 	it('opens on the party with the open team’s summary, and the header controls', () => {
 		expect(current()).toBe('Party');
 		expect(hasText(`${formatLabel(roomy)} - 2/6`)).toBe(true);
-		expect(byLabel('Dark mode')).toBeTruthy();
+		expect(byLabel('Theme: System')).toBeTruthy();
 		expect(byLabel('Card sprites')).toBeTruthy();
 		expect(byLabel('Sign in to sync your teams')).toBeTruthy();
 	});

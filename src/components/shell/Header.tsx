@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ClerkFailed, Show, SignInButton, UserButton } from '@clerk/nextjs';
 import { IconButton } from '@/components/ui/IconButton';
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { useStore, type SaveStatus } from '@/lib/store';
-import { useReducedMotion } from '@/lib/hooks';
+import { useMediaQuery, useReducedMotion } from '@/lib/hooks';
 
 export function Logo({ size = 38 }: { size?: number }) {
 	return (
@@ -135,21 +135,35 @@ function SaveStatus() {
 	);
 }
 
-export function useTheme() {
-	const [theme, setTheme] = useState<'light' | 'dark'>('light');
+type Theme = 'system' | 'light' | 'dark';
+
+const THEMES: Record<Theme, { icon: IconName; label: string }> = {
+	system: { icon: 'monitor', label: 'Theme: System' },
+	light: { icon: 'sun', label: 'Theme: Light' },
+	dark: { icon: 'moon', label: 'Theme: Dark' },
+};
+
+/** Steps from System to the opposite of the system's theme, then the system's own, then back to System. Saved per viewer. */
+export function ThemeToggle({ tooltip }: { tooltip?: 'below' | 'none' }) {
+	const system = useMediaQuery('(prefers-color-scheme: dark)') ? 'dark' : 'light';
+	const [theme, setTheme] = useState<Theme>('system');
 	useEffect(() => {
 		const saved = document.documentElement.dataset.theme;
-		setTheme(saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
+		if (saved === 'light' || saved === 'dark') setTheme(saved);
 	}, []);
-	const toggle = () => {
-		const next = theme === 'dark' ? 'light' : 'dark';
-		document.documentElement.dataset.theme = next;
+	const cycle = () => {
+		const opposite = system === 'dark' ? 'light' : 'dark';
+		const next = theme === 'system' ? opposite : theme === opposite ? system : 'system';
+		// with no data-theme, globals.css follows the system
+		if (next === 'system') delete document.documentElement.dataset.theme;
+		else document.documentElement.dataset.theme = next;
 		try {
-			localStorage.setItem('kingdra.theme', next);
+			if (next === 'system') localStorage.removeItem('kingdra.theme');
+			else localStorage.setItem('kingdra.theme', next);
 		} catch {}
 		setTheme(next);
 	};
-	return { theme, toggle };
+	return <IconButton {...THEMES[theme]} onClick={cycle} tooltip={tooltip} />;
 }
 
 /** Card art style: Black/White animated sprites or X/Y pixelated 3D models. Saved per viewer. */
@@ -212,7 +226,6 @@ export function Account() {
 }
 
 export function Header() {
-	const { theme, toggle } = useTheme();
 	return (
 		<header className='flex h-14 shrink-0 items-center gap-1 border-b border-line pl-6 pr-4'>
 			<Link href='/' className='flex items-center gap-2' aria-label='Kingdra home'>
@@ -224,7 +237,7 @@ export function Header() {
 			<SpriteToggle />
 			<DraftToggle />
 			<MotionToggle />
-			<IconButton icon={theme === 'dark' ? 'sun' : 'moon'} label={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={toggle} />
+			<ThemeToggle />
 			<Account />
 		</header>
 	);
