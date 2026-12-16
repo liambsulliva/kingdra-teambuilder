@@ -88,7 +88,7 @@ To use Kingdra, you need a current desktop or mobile browser and an internet con
 
 To run it yourself, you need:
 
-- Node.js 24 (pinned in `.nvmrc` and `package.json`)
+- Node.js 26 (pinned in `.nvmrc` and `package.json`)
 - npm
 - A MongoDB database, for account saves
 - A Clerk application, for sign-in
