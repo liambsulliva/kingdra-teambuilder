@@ -15,12 +15,19 @@ vi.mock('@/lib/db', () => ({
 	User: {
 		findOne: () => ({ lean: async () => db.doc }),
 		updateOne: async (_q: unknown, update: { $set: { library: unknown } }) => {
+			const upsertedCount = db.doc ? 0 : 1;
 			db.puts++;
 			db.doc = { ...(db.doc ?? {}), ...update.$set };
+			return { upsertedCount };
 		},
 		deleteOne: async () => {
 			db.doc = null;
 		},
+	},
+	// This account shares no teams. tests/simple/api.test.ts covers what happens to links.
+	Share: {
+		find: () => ({ lean: async () => [] }),
+		updateMany: async () => {},
 	},
 }));
 import * as route from '@/app/api/library/route';

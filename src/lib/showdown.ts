@@ -40,7 +40,8 @@ export function exportTeam(team: Team): string {
 
 const fromShowdown = (s: Partial<ShowdownSet>): PokemonSet | null => {
 	const species = Dex.species.get(s.species || '');
-	if (!species.exists) return null;
+	// the dex finds "constructor" on its own lookup table and calls it a species with no stats
+	if (!species.exists || !species.bst) return null;
 	return normalizeSet({
 		species: species.name,
 		name: s.name && s.name !== species.name ? s.name : '',
