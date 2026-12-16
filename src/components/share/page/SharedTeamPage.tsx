@@ -24,7 +24,7 @@ const SharedTeamPage = ({ slug, team, expiresAt }: SharedTeam) => {
 	return (
 		<>
 			<SiteBar />
-			<main className='mx-auto max-w-[1560px] px-4 pb-12 pt-2 md:px-6 md:pb-16 md:pt-10 min-[1280px]:px-8 min-[1280px]:pt-14'>
+			<main className='mx-auto max-w-[1560px] px-4 pb-12 pt-3 md:px-6 md:pb-16 md:pt-10 min-[1280px]:px-8 min-[1280px]:pt-14'>
 				<div className='flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:gap-y-5'>
 					<div className='min-w-0'>
 						<h1 className='-ml-0.5 font-head text-[36px] font-semibold leading-10 tracking-[-0.035em] [overflow-wrap:anywhere] md:-ml-[3px] md:text-[56px] md:leading-[60px]'>
@@ -74,7 +74,7 @@ const SharedTeamPage = ({ slug, team, expiresAt }: SharedTeam) => {
 				<section
 					aria-label='Team'
 					style={{ '--rows': HEADER_ROWS + rows.length } as CSSProperties}
-					className='mt-8 grid grid-cols-1 gap-x-8 gap-y-9 md:mt-10 md:grid-cols-2 md:gap-y-10 min-[1000px]:grid-cols-3 min-[1280px]:mt-14 min-[1280px]:grid-cols-[56px_repeat(6,minmax(0,1fr))] min-[1280px]:gap-x-5 min-[1280px]:gap-y-0 min-[1280px]:[grid-template-rows:repeat(var(--rows),auto)]'
+					className='mt-9 grid grid-cols-1 gap-x-8 gap-y-9 md:mt-10 md:grid-cols-2 md:gap-y-10 min-[1000px]:grid-cols-3 min-[1280px]:mt-14 min-[1280px]:grid-cols-[56px_repeat(6,minmax(0,1fr))] min-[1280px]:gap-x-5 min-[1280px]:gap-y-0 min-[1280px]:[grid-template-rows:repeat(var(--rows),auto)]'
 				>
 					<div
 						aria-hidden
