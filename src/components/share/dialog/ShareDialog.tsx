@@ -155,10 +155,7 @@ export const ShareDialog = () => {
 	};
 
 	const problem = error && (
-		<p
-			role='alert'
-			className='flex items-center gap-1.5 text-xs text-danger'
-		>
+		<p role='alert' className='flex items-center gap-1.5 text-xs text-danger'>
 			<Icon name='warning' />
 			{error}
 		</p>
@@ -246,8 +243,10 @@ export const ShareDialog = () => {
 				? `Shows your old version until ${expiry}`
 				: `Shows your version from ${whenOf(link.updatedAt)}`;
 		if (isGuest && expiry) return `Expires ${expiry}`;
-		return isUpdated ? 'Updated just now' : `Updated ${whenOf(link.updatedAt)}`;
+		return isUpdated ? 'Updated' : '';
 	};
+
+	const note = status();
 
 	return (
 		<Dialog
@@ -313,9 +312,9 @@ export const ShareDialog = () => {
 					</Button>
 				)}
 			</div>
-			<div className='flex min-h-8 items-center gap-3'>
+			<div className={note ? 'flex min-h-8 items-center gap-3' : 'sr-only'}>
 				<p role='status' className='min-w-0 flex-1 text-xs text-muted'>
-					{status()}
+					{note}
 				</p>
 				{isStale && !isEmpty && (
 					<Button

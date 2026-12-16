@@ -40,7 +40,9 @@ const dialog = () => openDialog()!;
 const says = (text: string | RegExp) => hasText(text, dialog());
 const lastToast = () => store().toasts.at(-1);
 const calls = (method: string, path: string) =>
-	fetchCalls.filter((call) => call.method === method && call.url.includes(path));
+	fetchCalls.filter(
+		(call) => call.method === method && call.url.includes(path)
+	);
 const fails = (status: number) => new Response('{}', { status });
 
 let links: ShareLink[];
@@ -118,7 +120,7 @@ describe('sharing from an account', () => {
 		auth.isSignedIn = true;
 	});
 
-	it('creates, copies, updates and stops a link without saving the library', async () => {
+	it('creates and copies a link', async () => {
 		await renderApp();
 		await share();
 		expect(says('Guest links')).toBe(false);
@@ -129,28 +131,42 @@ describe('sharing from an account', () => {
 		await press('Copy link');
 		expect(clipboard.text).toBe(`${window.location.origin}/t/${slug}`);
 		expect(queryButton('Copied', dialog())).toBeTruthy();
-		await click(byLabel('Close', dialog()));
-		await wait(900);
-		expect(calls('PUT', '/api/library')).toHaveLength(0);
+	});
 
+	it('updates the same link, then asks before stopping it', async () => {
+		links = [linkFor(library.teams[0], 'slugAAAAAA')];
+		await renderApp();
 		edit();
-		await wait(900);
-		expect(calls('PUT', '/api/library')).toHaveLength(1);
 		await share();
 		expect(says(/Shows your version from/)).toBe(true);
 		await press('Update link');
-		expect(says('Updated just now')).toBe(true);
-		expect(links).toHaveLength(1);
-		expect(links[0].slug).toBe(slug);
-
+		expect(says('Updated')).toBe(true);
+		expect(links.map(({ slug }) => slug)).toEqual(['slugAAAAAA']);
+		expect(links[0].hash).toBe(teamHash(store().library.teams[0]));
 		await press('Stop sharing');
 		expect(links).toHaveLength(1);
 		await press('Stop sharing');
 		expect(links).toHaveLength(0);
 		expect(openDialog()).toBeNull();
 		expect(lastToast()?.message).toBe('Stopped sharing Rain Room');
+	});
+
+	it('never saves the library to create, update or stop a link', async () => {
+		await renderApp();
+		const before = store().library;
+		await share();
+		await press('Create link');
+		// an older hash makes the link look out of date without editing the team
+		act(() => store().putShareLink({ ...links[0], hash: 'old' }));
+		await press('Update link');
+		await press('Stop sharing');
+		await press('Stop sharing');
+		expect(fetchCalls.map(({ method }) => method)).toEqual(
+			expect.arrayContaining(['POST', 'PUT', 'DELETE'])
+		);
+		expect(store().library).toBe(before);
 		await wait(900);
-		expect(calls('PUT', '/api/library')).toHaveLength(1);
+		expect(calls('PUT', '/api/library')).toHaveLength(0);
 	});
 
 	it('drops Update link again when the edit is undone', async () => {
@@ -159,9 +175,7 @@ describe('sharing from an account', () => {
 		edit();
 		await share();
 		expect(queryButton('Update link', dialog())).toBeTruthy();
-		act(() =>
-			store().updateSet(library.teams[0].members[0].uid, { item: '' })
-		);
+		act(() => store().updateSet(library.teams[0].members[0].uid, { item: '' }));
 		expect(queryButton('Update link', dialog())).toBeNull();
 	});
 
