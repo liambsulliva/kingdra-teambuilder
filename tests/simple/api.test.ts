@@ -3,7 +3,7 @@ import { emptyLibrary, newSet, newTeam } from '@/lib/model';
 import { teamHash } from '@/lib/share';
 import { mockApi } from '../helpers/env';
 
-type ShareRecord = { slug: string; ownerId?: string; teamId: string; team: unknown; updatedAt: Date; expiresAt?: Date };
+type ShareRecord = { slug: string; ownerId?: string; teamId: string; team: unknown; updatedAt: Date; expiresAt?: Date; deletedAt?: Date };
 
 const server = vi.hoisted(() => ({
 	userId: 'user_1' as string | null,
@@ -14,11 +14,27 @@ const server = vi.hoisted(() => ({
 	limits: new Map<string, { count: number; expiresAt: Date }>(),
 	slugTaken: 0,
 	revalidated: [] as string[],
+	/** Names of the database calls that fail. */
+	broken: new Set<string>(),
 }));
 
 vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: server.userId }) }));
 vi.mock('next/cache', () => ({ revalidatePath: (path: string) => server.revalidated.push(path) }));
-const matching = (query: Record<string, unknown>) => server.shares.filter((s) => Object.entries(query).every(([k, v]) => s[k as keyof ShareRecord] === v));
+const matching = (query: Record<string, unknown>) =>
+	server.shares.filter((s) =>
+		Object.entries(query).every(([k, v]) => {
+			const value = s[k as keyof ShareRecord] ?? null;
+			return v && typeof v === 'object' && '$ne' in v ? value !== v.$ne : value === v;
+		})
+	);
+const breakable = (name: string) => {
+	if (server.broken.has(name)) throw new Error(`${name} failed`);
+};
+type ShareUpdate = { $set?: Partial<ShareRecord>; $unset?: object };
+const change = (share: ShareRecord, { $set, $unset }: ShareUpdate) => {
+	Object.assign(share, $set);
+	Object.keys($unset ?? {}).forEach((key) => delete share[key as keyof ShareRecord]);
+};
 vi.mock('@/lib/db', () => ({
 	default: async () => {
 		server.connects++;
@@ -26,10 +42,13 @@ vi.mock('@/lib/db', () => ({
 	User: {
 		findOne: () => ({ lean: async () => server.doc }),
 		updateOne: async (_q: unknown, update: { $set: Record<string, unknown> }) => {
+			const upsertedCount = server.doc ? 0 : 1;
 			server.updates.push(update.$set.library);
 			server.doc = { ...(server.doc ?? {}), ...update.$set };
+			return { upsertedCount };
 		},
 		deleteOne: async () => {
+			breakable('User.deleteOne');
 			server.doc = null;
 		},
 	},
@@ -46,15 +65,19 @@ vi.mock('@/lib/db', () => ({
 			server.shares.push(share);
 			return share;
 		},
-		findOneAndUpdate: (query: Record<string, unknown>, update: { $set: Partial<ShareRecord> }) => ({
+		findOneAndUpdate: (query: Record<string, unknown>, update: ShareUpdate) => ({
 			lean: async () => {
 				const share = matching(query)[0];
 				if (!share) return null;
 				const before = { ...share };
-				Object.assign(share, update.$set);
+				change(share, update);
 				return before;
 			},
 		}),
+		updateMany: async (query: Record<string, unknown>, update: ShareUpdate) => {
+			breakable('Share.updateMany');
+			matching(query).forEach((s) => change(s, update));
+		},
 		findOneAndDelete: (query: Record<string, unknown>) => ({
 			lean: async () => {
 				const share = matching(query)[0] ?? null;
@@ -95,6 +118,7 @@ beforeEach(() => {
 	server.limits.clear();
 	server.slugTaken = 0;
 	server.revalidated = [];
+	server.broken.clear();
 	vi.stubEnv('CLERK_SECRET_KEY', 'sk_test_secret');
 });
 
@@ -317,6 +341,108 @@ describe('/api/shares', () => {
 		for (const slug of ['short', 'abcDEF12345', '../abcDEF1', '$ne'])
 			for (const res of [await read(slug), await update(slug), await remove(slug)]) expect(res.status).toBe(404);
 		expect(server.connects).toBe(0);
+	});
+
+	describe('when the account is deleted', () => {
+		const pages = ({ slug, updatedAt }: { slug: string; updatedAt: number }) => [`/t/${slug}`, `/t/${slug}/opengraph-image/${updatedAt}`];
+		const listed = async () => (await (await shares.GET()).json()).links;
+		const saveLibrary = () => put({ library: emptyLibrary() });
+		beforeEach(async () => {
+			expect((await saveLibrary()).status).toBe(200);
+			server.revalidated = [];
+		});
+		afterEach(() => vi.restoreAllMocks());
+
+		it('hides every link of the account, and only those', async () => {
+			const mine = [await createLink(), await createLink(rain({ id: 'sun' }))];
+			server.userId = 'user_2';
+			const theirs = await createLink();
+			server.userId = null;
+			const guest = await createLink();
+			server.userId = 'user_1';
+			expect((await library.DELETE()).status).toBe(200);
+			for (const { slug } of mine) expect((await read(slug)).status).toBe(404);
+			for (const { slug } of [theirs, guest]) expect((await read(slug)).status).toBe(200);
+			expect(server.revalidated).toEqual(mine.flatMap(pages));
+			expect(server.doc).toBeNull();
+		});
+
+		it('hides nothing for a signed-out request', async () => {
+			const { slug } = await createLink();
+			server.userId = null;
+			expect((await library.DELETE()).status).toBe(401);
+			expect((await read(slug)).status).toBe(200);
+			expect(server.revalidated).toEqual([]);
+		});
+
+		it('treats a hidden link as gone everywhere', async () => {
+			const { slug } = await createLink();
+			await library.DELETE();
+			expect(await listed()).toEqual([]);
+			expect((await update(slug)).status).toBe(404);
+			expect((await update(slug, rain({ id: 'other' }))).status).toBe(404);
+			expect((await remove(slug)).status).toBe(404);
+			expect(server.shares).toHaveLength(1);
+		});
+
+		it('brings the same links back when the library is saved again, and clears their pages', async () => {
+			const link = await createLink();
+			await library.DELETE();
+			server.revalidated = [];
+			expect((await saveLibrary()).status).toBe(200);
+			expect((await read(link.slug)).status).toBe(200);
+			expect(await listed()).toEqual([link]);
+			expect(server.revalidated).toEqual(pages(link));
+		});
+
+		it('leaves the links alone on an ordinary save', async () => {
+			const { slug } = await createLink();
+			server.shares[0].deletedAt = new Date();
+			await saveLibrary();
+			expect((await read(slug)).status).toBe(404);
+			expect(server.revalidated).toEqual([]);
+		});
+
+		it('shows the old link with the current team when the team is shared again', async () => {
+			vi.useFakeTimers({ toFake: ['Date'], now: 1000 });
+			const old = await createLink();
+			await library.DELETE();
+			server.revalidated = [];
+			vi.setSystemTime(2000);
+			const link = await createLink(rain({ name: 'Now' }));
+			expect(link).toMatchObject({ slug: old.slug, updatedAt: 2000, hash: teamHash(rain({ name: 'Now' })) });
+			expect((await (await read(old.slug)).json()).team.name).toBe('Now');
+			expect(server.shares).toHaveLength(1);
+			expect(server.revalidated).toEqual(pages(old));
+		});
+
+		it('does not count hidden links toward the cap', async () => {
+			server.shares = Array.from({ length: 100 }, (_, i) => ({ slug: `slug${i}`, ownerId: 'user_1', teamId: `t${i}`, team: rain(), updatedAt: new Date(), deletedAt: new Date() }));
+			expect((await create()).status).toBe(200);
+		});
+
+		it.each(['Share.updateMany', 'User.deleteOne'])('answers 500 when %s fails, clears the pages, and finishes on a second try', async (call) => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const link = await createLink();
+			server.broken.add(call);
+			expect((await library.DELETE()).status).toBe(500);
+			expect(server.doc).not.toBeNull();
+			expect(server.revalidated).toEqual(pages(link));
+			server.broken.clear();
+			expect((await library.DELETE()).status).toBe(200);
+			expect(server.doc).toBeNull();
+			expect((await read(link.slug)).status).toBe(404);
+		});
+
+		it('still saves the library when the links cannot come back', async () => {
+			const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+			await createLink();
+			await library.DELETE();
+			server.broken.add('Share.updateMany');
+			expect((await saveLibrary()).status).toBe(200);
+			expect(server.doc).not.toBeNull();
+			expect(logged).toHaveBeenCalledOnce();
+		});
 	});
 
 	describe('as a guest', () => {
