@@ -5,6 +5,7 @@ import { useClerk, useSession, useSignIn, useSignUp } from '@clerk/nextjs';
 import { isClerkAPIResponseError } from '@clerk/nextjs/errors';
 import {
 	AUTH_ERRORS,
+	isLock,
 	lockedFor,
 	type AuthBusy,
 	type AuthFlow,
@@ -65,8 +66,7 @@ const messageFor = (error: unknown): string => {
 		const [first] = error.errors;
 		if (error.status === 429) return AUTH_ERRORS.tooManyTries;
 		if (!first || error.status >= 500) return AUTH_ERRORS.offline;
-		if (first.code === 'user_locked')
-			return lockedFor(first.meta?.lockoutExpiresInSeconds);
+		if (isLock(first)) return lockedFor(first);
 		if (MESSAGES[first.code]) return MESSAGES[first.code];
 		const param = first.meta?.paramName ?? '';
 		if (first.code.startsWith('form_param_') && EMAIL_PARAMS.includes(param))

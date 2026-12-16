@@ -8,6 +8,7 @@ import { useStore } from '@/lib/store';
 import { useResendTimer } from './resendTimer';
 import {
 	AUTH_ERRORS,
+	isLock,
 	lockedFor,
 	type Account,
 	type AccountBusy,
@@ -59,8 +60,7 @@ const messageFor = (error: unknown, fallback?: string) => {
 	if (!isClerkAPIResponseError(error)) return AUTH_ERRORS.offline;
 	if (error.status === 429) return AUTH_ERRORS.tooManyTries;
 	const [first] = error.errors;
-	if (first?.code === 'user_locked')
-		return lockedFor(first.meta?.lockoutExpiresInSeconds);
+	if (isLock(first)) return lockedFor(first);
 	return (
 		CODES[first?.code ?? ''] ??
 		fallback ??
@@ -118,7 +118,11 @@ export const useClerkAccount: UseAccount = () => {
 			}
 			const message = messageFor(caught, fallback);
 			//! the wrong password that locks an account also ends its sessions, which closes this dialog before it can say why
-			if (codeOf(caught) === 'user_locked' && !clerk.session)
+			if (
+				isClerkAPIResponseError(caught) &&
+				isLock(caught.errors[0]) &&
+				!clerk.session
+			)
 				toast('error', message);
 			return fail(message);
 		}
@@ -275,8 +279,10 @@ export const useClerkAccount: UseAccount = () => {
 				}
 				await setActive({ session: null });
 			};
-			const [age] = session.factorVerificationAge ?? [0];
 			await finish('delete', async () => {
+				//! the age Clerk keeps in the browser doesn't grow on its own
+				await session.reload();
+				const [age] = session.factorVerificationAge ?? [0];
 				// asks first when Clerk is sure to, so the saved teams aren't deleted only to be put back
 				if (age < 0 || age >= FRESH_MINUTES) {
 					try {

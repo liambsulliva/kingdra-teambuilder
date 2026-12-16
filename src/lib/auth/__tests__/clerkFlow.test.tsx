@@ -273,6 +273,28 @@ describe('last used', () => {
 });
 
 describe('a locked account', () => {
+	it('tells the wrong password that locked it from an ordinary one', async () => {
+		signIn.password.mockImplementation(() =>
+			Promise.resolve({
+				error: new ClerkAPIResponseError('locked', {
+					data: [
+						{
+							code: 'form_password_incorrect',
+							message: 'Incorrect',
+							meta: { remaining_attempts: 0 },
+						},
+					],
+					status: 422,
+				}),
+			})
+		);
+		const flow = render();
+		await act(() => flow.current.signIn('a@b.co', 'nope'));
+		expect(flow.current.error).toBe(
+			'Too many wrong tries have locked this account.'
+		);
+	});
+
 	it('says how long the lock lasts', async () => {
 		signIn.password.mockImplementation(() =>
 			Promise.resolve({

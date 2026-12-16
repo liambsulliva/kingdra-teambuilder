@@ -27,6 +27,7 @@ vi.mock('@clerk/nextjs', () => ({
 
 const session = {
 	factorVerificationAge: [0, -1] as [number, number] | null,
+	reload: vi.fn(),
 	startVerification: vi.fn(),
 	prepareFirstFactorVerification: vi.fn(),
 	attemptFirstFactorVerification: vi.fn(),
@@ -92,6 +93,7 @@ beforeEach(() => {
 	clerk.session = session;
 	clerk.live = session;
 	session.factorVerificationAge = [0, -1];
+	session.reload.mockReset().mockResolvedValue(session);
 	session.startVerification.mockReset().mockResolvedValue({
 		supportedFirstFactors: [
 			{ strategy: 'password' },
@@ -279,13 +281,23 @@ describe('changePassword', () => {
 		signIn({
 			updatePassword: vi.fn(async () => {
 				clerk.live = null;
-				throw apiError('user_locked', 403);
+				// what Clerk answers the attempt that uses up the last try
+				throw new ClerkAPIResponseError('locked', {
+					status: 422,
+					data: [
+						{
+							code: 'form_password_validation_failed',
+							message: 'Incorrect password.',
+							meta: { remaining_attempts: 0, lockout_expires_in_seconds: 3599 },
+						},
+					],
+				});
 			}),
 		});
 		mount();
 		await run((a) => a.changePassword('a', 'b'));
 		expect(useStore.getState().toasts.map((t) => t.message)).toEqual([
-			'Too many wrong tries have locked this account.',
+			'Too many wrong tries have locked this account for 60 minutes.',
 		]);
 	});
 
@@ -410,7 +422,10 @@ describe('deleteAccount', () => {
 	});
 
 	it('asks for the password before it touches the saved teams when the sign-in is old', async () => {
-		session.factorVerificationAge = [42, -1];
+		// the browser's copy of the age is only right after a reload
+		session.reload.mockImplementation(async () => {
+			session.factorVerificationAge = [42, -1];
+		});
 		const user = signIn();
 		mount();
 		let result: Promise<void>;

@@ -85,8 +85,18 @@ export const AUTH_ERRORS = {
 	lastMethod: "You can't remove your only way to sign in.",
 } as const;
 
+interface Refusal {
+	code: string;
+	meta?: { remainingAttempts?: number; lockoutExpiresInSeconds?: number };
+}
+
+//! the wrong password that locks an account still carries the wrong password code, and only its meta tells
+export const isLock = (refusal?: Refusal) =>
+	refusal?.code === 'user_locked' || refusal?.meta?.remainingAttempts === 0;
+
 //* says an account is locked, and for how long when Clerk gives a time
-export const lockedFor = (seconds?: number) => {
+export const lockedFor = (refusal: Refusal) => {
+	const seconds = refusal.meta?.lockoutExpiresInSeconds;
 	if (!seconds) return 'Too many wrong tries have locked this account.';
 	const minutes = Math.ceil(seconds / 60);
 	const time =
