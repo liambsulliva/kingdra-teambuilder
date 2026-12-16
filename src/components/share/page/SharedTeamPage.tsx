@@ -24,13 +24,13 @@ const SharedTeamPage = ({ slug, team, expiresAt }: SharedTeam) => {
 	return (
 		<>
 			<SiteBar />
-			<main className='mx-auto max-w-[1560px] px-4 pb-12 pt-3 md:px-6 md:pb-16 md:pt-10 min-[1280px]:px-8 min-[1280px]:pt-14'>
-				<div className='flex flex-wrap items-end justify-between gap-x-6 gap-y-2.5 md:gap-y-5'>
+			<main className='mx-auto max-w-[1560px] px-4 pb-12 pt-2 md:px-6 md:pb-16 md:pt-10 min-[1280px]:px-8 min-[1280px]:pt-14'>
+				<div className='flex flex-wrap items-end justify-between gap-x-6 gap-y-2 md:gap-y-5'>
 					<div className='min-w-0'>
 						<h1 className='-ml-0.5 font-head text-[36px] font-semibold leading-10 tracking-[-0.035em] [overflow-wrap:anywhere] md:-ml-[3px] md:text-[56px] md:leading-[60px]'>
 							{team.name}
 						</h1>
-						<div className='text-md text-muted md:pt-2'>
+						<div className='pt-[3px] text-md text-muted md:pt-2'>
 							<p>{formatLabel(team)}</p>
 							{expiresAt !== undefined && (
 								<p>Link expires {dayOf(expiresAt)}</p>
@@ -56,14 +56,14 @@ const SharedTeamPage = ({ slug, team, expiresAt }: SharedTeam) => {
 					<nav
 						data-member-nav
 						aria-label='Team members'
-						className='mt-1.5 flex md:hidden'
+						className='mt-2 flex md:hidden'
 					>
 						{team.members.map((member, index) => (
 							<a
 								key={member.uid}
 								href={`#${anchors[index]}`}
 								aria-label={member.name || member.species}
-								className='w-[35px] py-1'
+								className='w-[35px] py-[5px]'
 							>
 								<MemberIcon species={speciesRef(team, member)} />
 							</a>
