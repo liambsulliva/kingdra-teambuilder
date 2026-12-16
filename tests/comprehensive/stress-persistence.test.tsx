@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { deleteCloudLibrary, usePersistence } from '@/lib/hooks';
 import { emptyLibrary, newSet, newTeam, normalizeLibrary, type Library } from '@/lib/model';
@@ -55,7 +55,10 @@ beforeAll(async () => {
 	stress = await buildStressLibrary();
 });
 
+afterEach(() => { vi.useRealTimers(); });
+
 beforeEach(() => {
+	vi.useFakeTimers();
 	db.doc = null;
 	db.puts = 0;
 	useStore.setState({ hydrated: false });
@@ -199,7 +202,7 @@ describe('signed-in account library', () => {
 		seedLocalLibrary(stress.library);
 		auth.isSignedIn = true;
 		await mount();
-		expect(names(cloud())).toEqual(names(stress.library));
+		expect(cloud()).toEqual({ ...stress.library, updatedAt: expect.any(Number) });
 	});
 
 	it('does not write an unchanged account library back on load', async () => {
@@ -237,9 +240,9 @@ describe('signed-in account library', () => {
 			for (let i = 0; i < 10; i++) s().renameTeam(s().library.teams[0].id, `Rename ${i}`);
 		});
 		expect(s().save).toBe('saving');
-		await wait(300);
+		await wait(799);
 		expect(puts().length).toBe(before);
-		await wait(700);
+		await wait(1);
 		expect(puts().length).toBe(before + 1);
 		expect(cloud()!.teams[0].name).toBe('Rename 9');
 		expect(s().save).toBe('saved');
@@ -265,7 +268,7 @@ describe('signed-in account library', () => {
 		s().createTeam({ name: 'Offline edit' });
 		await wait(900);
 		expect(puts()).toHaveLength(0);
-		expect(names(cloud())).toEqual(names(stress.library));
+		expect(cloud()).toEqual(stress.library);
 	});
 
 	it('shows the save status in the header', async () => {
@@ -385,7 +388,7 @@ describe('the save swim in the header', () => {
 		expect(status().querySelector('.sr-only')!.textContent).toBe('Saving');
 		expect([...status().childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)).toHaveLength(0);
 		const seen: number[] = [];
-		while (swim()) {
+		for (let elapsed = 0; swim() && elapsed < 2000; elapsed += 40) {
 			const f = frame();
 			if (!seen.includes(f)) {
 				seen.push(f);
@@ -395,6 +398,7 @@ describe('the save swim in the header', () => {
 			await wait(40);
 		}
 		// One frame at a time, no in-betweens, and it stops early: two frames for an instant save.
+		expect(swim()).toBeNull();
 		expect(seen).toEqual([0, 1]);
 		expect(hasText('Saved in this browser', status())).toBe(true);
 	});

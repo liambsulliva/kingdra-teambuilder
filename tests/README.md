@@ -5,10 +5,10 @@ Three Vitest projects, defined in `vitest.config.ts` (`test.projects`):
 | Project | Where | What | Run |
 | --- | --- | --- | --- |
 | unit | `src/**/*.test.{ts,tsx}` | Colocated library tests; the elastic slider, controls, skeletons and type badge contrast (`src/components/ui/__tests__`); the shared team's preview image (`src/components/share/page/__tests__`); layout breakpoints and the no-all-caps rule (`src/lib/__tests__/breakpoints.test.ts`); the server-side Clerk proxy (`src/__tests__/proxy.test.ts`) | part of both commands |
-| simple | `tests/simple` | Fast checks of the model, dex, store, drag rules and API routes, plus the everyday flows on desktop, phone and tablet (~2 s) | `npm run test:simple` (watch: `npm test`) |
-| comprehensive | `tests/comprehensive` | The stress suite: every user flow against 32 seeded teams and 100 boxed Pokémon (~15 s) | `npm run test:comprehensive` |
+| simple | `tests/simple` | Fast checks of the model, dex, store, drag rules and API routes, plus the everyday flows on desktop, phone and tablet | `npm run test:simple` (watch: `npm test`) |
+| comprehensive | `tests/comprehensive` | The stress suite: every user flow against 32 seeded teams and 100 boxed Pokémon | `npm run test:comprehensive` |
 
-`npm run build` runs lint, then the comprehensive suite (which includes unit and simple), then `next build`, so a production build fails if any pinned flow breaks.
+`npm run build` runs lint and type checks, then the comprehensive suite (which includes unit and simple), then `next build`, so a production build fails if any pinned flow breaks.
 
 ## What the tests pin
 
@@ -30,6 +30,14 @@ The tests pin the flows in `docs/redesign/spec.md` and the decisions made since.
 - Every set is random but valid for its context: real learnset moves at its level (1 to 4), a real ability, item and nature, legal EV/Stat Point spreads, and the occasional nickname, gender, shiny, happiness, Poké Ball, Hidden Power, Dynamax or Tera type.
 
 The seed is printed by `stress-data.test.ts`. Replay a run with `STRESS_SEED=<n> npm run test:comprehensive`.
+
+## Timing and failure checks
+
+The persistence tests advance a fake clock. A burst of edits must send no PUT through 799 ms and exactly one at 800 ms with the latest edit. If the account fails to load, an edit must leave the full cloud library unchanged and send no PUT.
+
+The slider tests sample the same frames with fancy motion on and off. The handle must overshoot the new value, stay on the track and settle at the target.
+
+The preview tests give shiny sprites and their regular fallbacks one shared three-second deadline. A stalled font or emoji download must still yield a 1200 by 630 PNG after the draw timeout.
 
 ## The test environment
 

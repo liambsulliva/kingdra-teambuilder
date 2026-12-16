@@ -1,4 +1,4 @@
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { DndContext } from '@dnd-kit/core';
@@ -52,12 +52,14 @@ afterEach(unmountAll);
 
 /** Let pending promises, timers at 0 ms and React updates run. */
 export async function flush(times = 6) {
-	for (let i = 0; i < times; i++) await act(async () => new Promise((r) => setTimeout(r, 0)));
+	for (let i = 0; i < times; i++) await wait(0);
 }
 
-/** Advance real time inside act, for debounced effects. */
 export async function wait(ms: number) {
-	await act(async () => new Promise((r) => setTimeout(r, ms)));
+	await act(async () => {
+		if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms);
+		else await new Promise((resolve) => setTimeout(resolve, ms));
+	});
 }
 
 /** Retry an assertion until it passes or the time runs out. */
@@ -69,7 +71,7 @@ export async function waitFor<T>(check: () => T, timeout = 3000): Promise<T> {
 			return check();
 		} catch (e) {
 			last = e;
-			await act(async () => new Promise((r) => setTimeout(r, 15)));
+			await wait(15);
 		}
 	}
 	throw last;

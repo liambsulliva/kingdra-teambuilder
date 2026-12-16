@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { ElasticSlider, TickNumber } from '../motion-ui';
 import { useStore } from '@/lib/store';
+
+vi.hoisted(() => { vi.useFakeTimers(); });
+afterAll(() => { vi.useRealTimers(); });
 
 let container: HTMLDivElement;
 let root: Root;
@@ -30,7 +33,9 @@ const bar = (value: number, identity = 'a') => (
 );
 const mount = (value = 252, identity = 'a') => act(() => root.render(bar(value, identity)));
 /** Lets the bar's animation run for `ms`. */
-const settle = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+const settle = (ms: number) => act(async () => {
+	await vi.advanceTimersByTimeAsync(ms);
+});
 const slider = () => container.querySelector<HTMLElement>('[role="slider"]')!;
 const [, fill, thumb] = [0, 1, 2].map((i) => () => slider().children[i] as HTMLElement);
 /** The bar past the right end, the one past the left end, and the round handle. */
@@ -69,7 +74,8 @@ describe('elastic slider', () => {
 		expect(fill().style.width).toBe(`${(100 / 252) * 100}%`);
 	});
 
-	it('slingshots to a new Pokémon’s value: a small pull back, a bit past it, then it settles, never leaving the track', async () => {
+	it.each([true, false])('overshoots within the track and settles on the new Pokémon with fancyMotion=%s', async (fancyMotion) => {
+		useStore.setState({ fancyMotion });
 		mount(0, 'a');
 		await settle(20);
 		act(() => root.render(bar(126, 'b')));
@@ -85,20 +91,6 @@ describe('elastic slider', () => {
 		expect(positions[positions.length - 1]).toBe(50);
 	});
 
-	it('slingshots to a new Pokémon’s value with fancy animations off too', async () => {
-		useStore.setState({ fancyMotion: false });
-		mount(0, 'a');
-		await settle(20);
-		act(() => root.render(bar(126, 'b')));
-		const positions: number[] = [];
-		for (let i = 0; i < 26; i++) {
-			await settle(30);
-			positions.push(parseFloat(thumb().style.left));
-		}
-		expect(Math.max(...positions)).toBeGreaterThan(50.5);
-		expect(Math.max(...positions)).toBeLessThanOrEqual(100);
-		expect(positions[positions.length - 1]).toBe(50);
-	});
 
 	it('neither stretches nor springs with fancy animations off', () => {
 		useStore.setState({ fancyMotion: false });

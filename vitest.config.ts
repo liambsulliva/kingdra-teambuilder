@@ -20,7 +20,6 @@ export default defineConfig({
 	},
 	test: {
 		environment: 'jsdom',
-		passWithNoTests: true,
 		env: { NODE_ENV: 'test' },
 		// node 26 defines its own localStorage, which hides the one jsdom provides
 		execArgv: ['--no-experimental-webstorage'],

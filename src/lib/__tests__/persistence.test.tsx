@@ -10,14 +10,18 @@ vi.mock('@clerk/nextjs', () => ({ useAuth: () => auth }));
 
 const LOCAL_KEY = 'kingdra.library.v2';
 const names = () => useStore.getState().library.teams.map((t) => t.name);
-const stored = () => (JSON.parse(localStorage.getItem(LOCAL_KEY) ?? 'null') as Library | null)?.teams.map((t) => t.name) ?? [];
-const flush = async () => {
-	for (let i = 0; i < 5; i++) await act(async () => new Promise((r) => setTimeout(r, 0)));
-};
+const stored = () =>
+	(
+		JSON.parse(localStorage.getItem(LOCAL_KEY) ?? 'null') as Library | null
+	)?.teams.map((t) => t.name) ?? [];
+const advance = (ms: number) =>
+	act(async () => {
+		await vi.advanceTimersByTimeAsync(ms);
+	});
 
 let container: HTMLDivElement;
 let root: Root;
-let cloud: Library;
+let cloud: Library | null;
 let saved: Library[];
 
 function Probe() {
@@ -27,7 +31,10 @@ function Probe() {
 const mount = () => act(() => root.render(<Probe />));
 
 beforeEach(() => {
-	(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+	(
+		globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+	).IS_REACT_ACT_ENVIRONMENT = true;
+	vi.useFakeTimers();
 	localStorage.clear();
 	auth.isSignedIn = false;
 	useStore.setState({ hydrated: false });
@@ -38,9 +45,13 @@ beforeEach(() => {
 		vi.fn(async (_url: string, init?: RequestInit) => {
 			if (init?.method === 'PUT') {
 				saved.push(JSON.parse(String(init.body)).library);
-				return new Response(JSON.stringify({ updatedAt: Date.now() }), { status: 200 });
+				return new Response(JSON.stringify({ updatedAt: Date.now() }), {
+					status: 200,
+				});
 			}
-			return new Response(JSON.stringify({ library: cloud }), { status: 200 });
+			return new Response(JSON.stringify({ library: cloud }), {
+				status: cloud ? 200 : 500,
+			});
 		})
 	);
 	container = document.createElement('div');
@@ -51,52 +62,54 @@ beforeEach(() => {
 afterEach(() => {
 	act(() => root.unmount());
 	container.remove();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
 describe('guest and account libraries stay apart', () => {
 	it('signs in, keeps guest teams, and does not leave account teams behind on sign-out', async () => {
 		mount();
-		await flush();
+		await advance(0);
 		act(() => useStore.getState().createTeam({ name: 'Guest team' }));
 		act(() => useStore.getState().addMember('Garchomp'));
-		// Guest saves wait 250 ms after the last change.
-		await act(async () => new Promise((r) => setTimeout(r, 300)));
+		await advance(250);
 		expect(stored()).toContain('Guest team');
 
 		auth.isSignedIn = true;
 		mount();
-		await flush();
-		expect(names()).toEqual(expect.arrayContaining(['Account team', 'Guest team']));
+		await advance(0);
+		expect(names()).toEqual(
+			expect.arrayContaining(['Account team', 'Guest team'])
+		);
 
 		act(() => useStore.getState().createTeam({ name: 'Signed-in team' }));
-		// Cloud saves wait 800 ms after the last change.
-		await act(async () => new Promise((r) => setTimeout(r, 900)));
+		await advance(800);
 		expect(saved.at(-1)?.teams.map((t) => t.name)).toContain('Signed-in team');
 		expect(stored()).not.toContain('Signed-in team');
 
 		auth.isSignedIn = false;
 		mount();
-		await flush();
+		await advance(0);
+		expect(stored()).toEqual([]);
 		expect(names()).not.toContain('Account team');
 		expect(names()).not.toContain('Signed-in team');
-		expect(stored()).not.toContain('Account team');
 	});
 
 	it('does not save over the account when the account library fails to load', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async (_url: string, init?: RequestInit) => {
-				if (init?.method === 'PUT') return new Response('{}', { status: 200 });
-				return new Response('{}', { status: 500 });
+		cloud = null;
+		localStorage.setItem(
+			LOCAL_KEY,
+			JSON.stringify({
+				...emptyLibrary(),
+				teams: [newTeam({ name: 'Local only' })],
 			})
 		);
-		localStorage.setItem(LOCAL_KEY, JSON.stringify({ ...emptyLibrary(), teams: [newTeam({ name: 'Local only' })] }));
 		auth.isSignedIn = true;
 		mount();
-		await flush();
+		await advance(0);
 		act(() => useStore.getState().createTeam({ name: 'Edited while offline' }));
-		await act(async () => new Promise((r) => setTimeout(r, 900)));
-		expect((fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')).toBe(false);
+		await advance(800);
+		expect(useStore.getState().save).toBe('error');
+		expect(saved).toEqual([]);
 	});
 });

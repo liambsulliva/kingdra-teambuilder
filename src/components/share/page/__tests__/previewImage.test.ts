@@ -63,7 +63,11 @@ const fakeWeb = (answer: () => Response) =>
 		String(url).startsWith('http') ? answer() : realFetch(url, init)
 	);
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
 
 it('finds the visible pixels of a padded sprite', () => {
 	expect(pngBounds(sprite)).toEqual({ width: 4, height: 4, box: [1, 1, 3, 3] });
@@ -122,29 +126,49 @@ it('renders a name with emoji when the emoji host fails', async () => {
 });
 
 it.each(['Rain 🎲', '雨のチーム', 'فريق المطر'])(
-	'renders %s in time when the font and emoji hosts never answer',
+	'renders a fallback PNG for %s after the font or emoji request stalls',
 	async (name) => {
-		fakeHosts(never);
-		const start = performance.now();
-		const image = await previewImage({ ...team, name });
-		expect(await sizeOf(image)).toEqual([1200, 630]);
-		expect(performance.now() - start).toBeLessThan(5000);
-	},
-	10_000
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const request = Promise.withResolvers<void>();
+		fakeHosts(() => {
+			request.resolve();
+			return never();
+		});
+		const image = previewImage({ ...team, name });
+		await request.promise;
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(await sizeOf(await image)).toEqual([1200, 630]);
+	}
 );
 
-it('gives all sprites one time limit', async () => {
-	vi.stubGlobal('fetch', (url: string | URL, init?: RequestInit) =>
-		String(url).startsWith('http')
-			? new Promise((_, reject) =>
-					init?.signal?.addEventListener('abort', () => reject(new Error()))
-				)
-			: realFetch(url, init)
-	);
-	const start = performance.now();
-	expect(await sizeOf(await previewImage(team))).toEqual([1200, 630]);
-	expect(performance.now() - start).toBeLessThan(5000);
-}, 10_000);
+it('shares one three-second deadline across sprites and fallback requests', async () => {
+	const shinyTeam = {
+		...team,
+		members: team.members.map((member) => ({ ...member, shiny: true })),
+	};
+	const controller = new AbortController();
+	const timeout = vi
+		.spyOn(AbortSignal, 'timeout')
+		.mockReturnValue(controller.signal);
+	const signals: (AbortSignal | null | undefined)[] = [];
+	vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+		if (!String(url).startsWith('http')) return realFetch(url, init);
+		signals.push(init?.signal);
+		if (signals.length === team.members.length) controller.abort();
+		controller.signal.throwIfAborted();
+		return new Promise<Response>((_, reject) => {
+			controller.signal.addEventListener(
+				'abort',
+				() => reject(controller.signal.reason),
+				{ once: true }
+			);
+		});
+	});
+	expect(await sizeOf(await previewImage(shinyTeam))).toEqual([1200, 630]);
+	expect(timeout).toHaveBeenCalledExactlyOnceWith(3000);
+	expect(signals).toHaveLength(team.members.length * 2);
+	signals.forEach((signal) => expect(signal).toBe(controller.signal));
+});
 
 it('keeps only text the bundled fonts can draw', async () => {
 	expect(drawableText('Rain 🌧 team ©')).toBe('Rain team');
