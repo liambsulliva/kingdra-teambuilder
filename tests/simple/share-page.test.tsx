@@ -121,7 +121,9 @@ describe('shared team page', () => {
 		click(button(/Copy Showdown text/));
 		await flush();
 		expect(clipboard.text).toBe(exportTeam(full));
-		expect(hasText('Copied')).toBe(true);
+		const status = document.querySelector('[role=status]');
+		expect(status?.textContent).toBe('Copied');
+		expect(status?.closest('button')).toBeNull();
 		const link = document.querySelector(`a[href="/?import=${SLUG}"]`);
 		expect(link?.textContent).toBe('Add to my teams');
 	});
@@ -133,6 +135,39 @@ describe('shared team page', () => {
 		share(full, { expiresAt: Date.UTC(2027, 0, 14, 12) });
 		page.rerender(await Page(props()));
 		expect(hasText('Link expires January 14')).toBe(true);
+	});
+
+	it('swaps the team for the not-found page once its guest link expires', async () => {
+		vi.useFakeTimers({ toFake: ['Date'], now: 1000 });
+		share(full, { expiresAt: 2000 });
+		await open();
+		const title = () => document.querySelector('h1')?.textContent;
+		expect(title()).toBe('Rain');
+		vi.setSystemTime(2000);
+		document.dispatchEvent(new Event('visibilitychange'));
+		await flush();
+		expect(title()).toBe('No team at this link');
+		expect(document.querySelectorAll('article')).toHaveLength(0);
+		vi.useRealTimers();
+	});
+
+	it('shows the not-found page when a cached page opens after the expiry', async () => {
+		share(full, { expiresAt: Date.now() - 1 });
+		await open();
+		expect(hasText('No team at this link')).toBe(true);
+		expect(hasText('Admiral')).toBe(false);
+	});
+
+	it('lists only the DVs below the maximum', async () => {
+		const ivs = { ...statTable(30), atk: 29, spe: 31 };
+		const members = [
+			newSet('Starmie', { uid: 'a', ivs: statTable(30) }),
+			newSet('Tauros', { uid: 'b', ivs }),
+		];
+		share(newTeam({ gen: 1, format: 'gen1ou', members }));
+		await open();
+		expect(setOf('Starmie')).not.toHaveProperty('DVs');
+		expect(setOf('Tauros').DVs).toBe('14 Atk');
 	});
 
 	it('answers a missing slug with the not-found page', async () => {

@@ -30,6 +30,9 @@ const natureOf = (team: Team, member: PokemonSet) => {
 		: {};
 };
 
+const MAX_IV = 31;
+const MAX_DV = 15;
+
 const text = (value: string, empty: string): RowValue =>
 	value
 		? { kind: 'text', text: value }
@@ -93,9 +96,11 @@ export const memberRows = (team: Team): MemberRow[] => {
 			label: fields.dv ? 'DVs' : 'IVs',
 			isGroupStart: !fields.nature,
 			valueFor: (m) => {
-				const lowered = STATS.filter((stat) => m.ivs[stat] !== 31).map(
-					(stat) =>
-						`${fields.dv ? Math.floor(m.ivs[stat] / 2) : m.ivs[stat]} ${STAT_LABELS[stat]}`
+				const shownAs = (stat: StatID) =>
+					fields.dv ? Math.floor(m.ivs[stat] / 2) : m.ivs[stat];
+				const max = fields.dv ? MAX_DV : MAX_IV;
+				const lowered = STATS.filter((stat) => shownAs(stat) !== max).map(
+					(stat) => `${shownAs(stat)} ${STAT_LABELS[stat]}`
 				);
 				return lowered.length ? text(lowered.join(', '), '') : null;
 			},

@@ -2,6 +2,7 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { afterEach, expect, it, vi } from 'vitest';
 import { newSet, newTeam } from '@/lib/model';
+import { drawableText } from '../drawableText';
 import { pngBounds } from '../pngBounds';
 import { previewImage } from '../previewImage';
 
@@ -94,3 +95,68 @@ it('still renders when every sprite fails to load or is damaged', async () => {
 	fakeWeb(() => new Response('not a png'));
 	expect(await sizeOf(await previewImage(team))).toEqual([1200, 630]);
 });
+
+/** Answers sprites, and leaves every other web request to `other`. */
+const fakeHosts = (other: () => Promise<Response>) => {
+	const asked: string[] = [];
+	vi.stubGlobal('fetch', (url: string | URL, init?: RequestInit) => {
+		const address = String(url);
+		if (!address.startsWith('http')) return realFetch(url, init);
+		if (address.includes('/sprites/'))
+			return Promise.resolve(new Response(new Uint8Array(sprite)));
+		asked.push(address);
+		return other();
+	});
+	return asked;
+};
+
+const never = () => new Promise<Response>(() => {});
+const offline = () => Promise.reject(new Error('offline'));
+
+it('renders a name with emoji when the emoji host fails', async () => {
+	const asked = fakeHosts(offline);
+	const image = await previewImage({ ...team, name: 'Rain 🌧' });
+	expect(image.headers.get('content-type')).toBe('image/png');
+	expect(await sizeOf(image)).toEqual([1200, 630]);
+	expect(asked).not.toHaveLength(0);
+});
+
+it.each(['Rain 🎲', '雨のチーム', 'فريق المطر'])(
+	'renders %s in time when the font and emoji hosts never answer',
+	async (name) => {
+		fakeHosts(never);
+		const start = performance.now();
+		const image = await previewImage({ ...team, name });
+		expect(await sizeOf(image)).toEqual([1200, 630]);
+		expect(performance.now() - start).toBeLessThan(5000);
+	},
+	10_000
+);
+
+it('gives all sprites one time limit', async () => {
+	vi.stubGlobal('fetch', (url: string | URL, init?: RequestInit) =>
+		String(url).startsWith('http')
+			? new Promise((_, reject) =>
+					init?.signal?.addEventListener('abort', () => reject(new Error()))
+				)
+			: realFetch(url, init)
+	);
+	const start = performance.now();
+	expect(await sizeOf(await previewImage(team))).toEqual([1200, 630]);
+	expect(performance.now() - start).toBeLessThan(5000);
+}, 10_000);
+
+it('keeps only text the bundled fonts can draw', async () => {
+	expect(drawableText('Rain 🌧 team ©')).toBe('Rain team');
+	expect(drawableText('雨のチーム')).toBe('');
+	const codes = Array.from({ length: 0x3000 }, (_, code) => code + 1);
+	const kept = codes.map((code) => drawableText(String.fromCodePoint(code)));
+	const drawable = [...new Set(kept)].filter(Boolean);
+	expect(drawable.length).toBeGreaterThan(200);
+	const asked = fakeHosts(offline);
+	for (let at = 0; at < drawable.length; at += 60) {
+		const name = drawable.slice(at, at + 60).join('');
+		await sizeOf(await previewImage({ ...team, name }));
+	}
+	expect(asked).toEqual([]);
+}, 30_000);

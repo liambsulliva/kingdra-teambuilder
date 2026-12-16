@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import ExpiryGate from '@/components/share/page/ExpiryGate';
+import MissingTeam from '@/components/share/page/MissingTeam';
 import SharedTeamPage from '@/components/share/page/SharedTeamPage';
 import { loadShare } from '@/components/share/page/loadShare';
 import { formatLabel } from '@/lib/dex';
@@ -35,7 +37,13 @@ export const generateMetadata = async ({
 const Page = async ({ params }: PageProps) => {
 	const share = await loadShare((await params).slug);
 	if (!share) notFound();
-	return <SharedTeamPage {...share} />;
+	const page = <SharedTeamPage {...share} />;
+	if (share.expiresAt === undefined) return page;
+	return (
+		<ExpiryGate expiresAt={share.expiresAt} fallback={<MissingTeam />}>
+			{page}
+		</ExpiryGate>
+	);
 };
 
 export default Page;

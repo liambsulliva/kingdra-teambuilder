@@ -6,6 +6,7 @@ import type { PokemonSet, Team } from '@/lib/model';
 import { frontSprite, staticSprite } from '@/lib/sprites';
 import { TYPE_COLORS } from '@/lib/typeColors';
 import { findSpecies } from './dexFallback';
+import { drawableText } from './drawableText';
 import { pngBounds, type PngBounds } from './pngBounds';
 
 export const PREVIEW_SIZE = { width: 1200, height: 630 };
@@ -13,7 +14,8 @@ export const PREVIEW_SIZE = { width: 1200, height: 630 };
 const CELL_WIDTH = 176;
 const CELL_HEIGHT = 230;
 const MAX_SCALE = 3;
-const FETCH_TIMEOUT = 4000;
+const SPRITE_TIMEOUT = 3000;
+const DRAW_TIMEOUT = 3000;
 
 const fontFile = (name: string) =>
 	readFile(join(process.cwd(), 'src/components/share/page/fonts', name));
@@ -34,11 +36,12 @@ interface Sprite extends PngBounds {
 	src: string;
 }
 
-const fetchSprite = async (url: string): Promise<Sprite | null> => {
+const fetchSprite = async (
+	url: string,
+	signal: AbortSignal
+): Promise<Sprite | null> => {
 	try {
-		const res = await fetch(url, {
-			signal: AbortSignal.timeout(FETCH_TIMEOUT),
-		});
+		const res = await fetch(url, { signal });
 		if (!res.ok) return null;
 		const png = Buffer.from(await res.arrayBuffer());
 		return { src: dataUri(png), ...pngBounds(png) };
@@ -47,7 +50,11 @@ const fetchSprite = async (url: string): Promise<Sprite | null> => {
 	}
 };
 
-const spriteFor = async (team: Team, member: PokemonSet) => {
+const spriteFor = async (
+	team: Team,
+	member: PokemonSet,
+	signal: AbortSignal
+) => {
 	const species = findSpecies(team, member.species);
 	if (!species) return null;
 	const urls = new Set([
@@ -56,7 +63,7 @@ const spriteFor = async (team: Team, member: PokemonSet) => {
 		frontSprite({ name: species.baseSpecies, num: species.num }),
 	]);
 	for (const url of urls) {
-		const sprite = await fetchSprite(url);
+		const sprite = await fetchSprite(url, signal);
 		if (sprite) return sprite;
 	}
 	return null;
@@ -101,12 +108,14 @@ const nameSize = (name: string) => {
 	return name.length > 18 ? 84 : 104;
 };
 
-export const previewImage = async (team: Team) => {
-	const [{ head, text, logo }, sprites] = await Promise.all([
-		loadAssets(),
-		Promise.all(team.members.map((member) => spriteFor(team, member))),
-	]);
-	return new ImageResponse(
+interface Drawing {
+	team: Team;
+	assets: Awaited<ReturnType<typeof loadAssets>>;
+	sprites: (Sprite | null)[];
+}
+
+const draw = ({ team, assets: { head, text, logo }, sprites }: Drawing) =>
+	new ImageResponse(
 		(
 			<div
 				style={{
@@ -212,4 +221,32 @@ export const previewImage = async (team: Team) => {
 			],
 		}
 	);
+
+//* next/og downloads emoji and extra fonts with no time limit, so a stalled or failed one counts as a failure here
+const pngInTime = async (image: Response) => {
+	let timer: NodeJS.Timeout | undefined;
+	const late = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(new Error('Too slow')), DRAW_TIMEOUT);
+	});
+	try {
+		return await Promise.race([image.arrayBuffer(), late]);
+	} finally {
+		clearTimeout(timer);
+	}
+};
+
+export const previewImage = async (team: Team) => {
+	// one limit for every sprite and its fallbacks, because they all come from the same host
+	const signal = AbortSignal.timeout(SPRITE_TIMEOUT);
+	const [assets, sprites] = await Promise.all([
+		loadAssets(),
+		Promise.all(team.members.map((member) => spriteFor(team, member, signal))),
+	]);
+	const image = draw({ team, assets, sprites });
+	try {
+		return new Response(await pngInTime(image), { headers: image.headers });
+	} catch {
+		const name = drawableText(team.name) || 'Pokémon team';
+		return draw({ team: { ...team, name }, assets, sprites });
+	}
 };

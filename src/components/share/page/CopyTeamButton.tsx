@@ -32,27 +32,29 @@ const CopyTeamButton = ({ text, className = '' }: CopyTeamButtonProps) => {
 		}
 	};
 	return (
-		<Button
-			icon={state === 'copied' ? 'check' : 'export'}
-			onClick={copy}
-			className={className}
-		>
-			{/* every label shares one cell, so the button keeps its width */}
-			<span className='grid'>
-				{Object.values(LABELS).map((label) => (
-					<span
-						key={label}
-						aria-hidden={label !== LABELS[state]}
-						className={`col-start-1 row-start-1 ${label === LABELS[state] ? '' : 'invisible'}`}
-					>
-						{label}
-					</span>
-				))}
-			</span>
+		<>
+			<Button
+				icon={state === 'copied' ? 'check' : 'export'}
+				onClick={copy}
+				className={className}
+			>
+				{/* every label shares one cell, so the button keeps its width */}
+				<span className='grid'>
+					{Object.values(LABELS).map((label) => (
+						<span
+							key={label}
+							aria-hidden={label !== LABELS[state]}
+							className={`col-start-1 row-start-1 ${label === LABELS[state] ? '' : 'invisible'}`}
+						>
+							{label}
+						</span>
+					))}
+				</span>
+			</Button>
 			<span role='status' className='sr-only'>
 				{state === 'idle' ? '' : LABELS[state]}
 			</span>
-		</Button>
+		</>
 	);
 };
 
