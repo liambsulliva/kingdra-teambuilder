@@ -92,7 +92,7 @@ interface State {
 	/** Party member picked inside the open Box. */
 	boxPartyUid: string | null;
 	boxIndex: number;
-	dialog: null | 'newTeam' | 'importTeam' | 'importSet' | 'deleteMember' | 'fix' | 'draftSetup' | 'releasePick';
+	dialog: null | 'newTeam' | 'importTeam' | 'importSet' | 'deleteMember' | 'fix' | 'draftSetup' | 'releasePick' | 'share';
 	pendingFix: PendingFix | null;
 	toasts: Toast[];
 	save: SaveStatus;

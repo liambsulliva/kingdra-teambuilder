@@ -285,6 +285,7 @@ function TeamControls({ team, withMode, compact }: { team: Team; withMode?: bool
 	const isAnalysis = useStore((s) => s.teamAnalysis);
 	const showTeamAnalysis = useStore((s) => s.showTeamAnalysis);
 	const toast = useStore((s) => s.toast);
+	const setDialog = useStore((s) => s.setDialog);
 	const [confirming, setConfirming] = useState(false);
 	// The league sets a draft team's format, so it shows as a label, not a select.
 	const draftMode = useStore((s) => s.draftMode);
@@ -299,6 +300,7 @@ function TeamControls({ team, withMode, compact }: { team: Team; withMode?: bool
 			toast('error', "Couldn't copy to the clipboard");
 		}
 	};
+	const share = () => (team.members.length ? setDialog('share') : toast('error', 'This team has no Pokémon to share'));
 	return (
 		<div className='flex h-[16px] items-center'>
 			{withMode && <ModeButton team={team} />}
@@ -333,6 +335,7 @@ function TeamControls({ team, withMode, compact }: { team: Team; withMode?: bool
 			{!draftMode && team.members.length > 0 && <IconButton size='sm' icon='team' label='Team analysis' selected={isAnalysis} onClick={() => showTeamAnalysis(!isAnalysis)} />}
 			<IconButton size='sm' icon='duplicate' label='Duplicate team' onClick={() => duplicateTeam(team.id)} />
 			<IconButton size='sm' icon='export' label='Copy as Showdown text' onClick={copy} />
+			{!compact && <IconButton size='sm' icon='share' label='Share team' onClick={share} />}
 			{confirming ? (
 				<button
 					type='button'
