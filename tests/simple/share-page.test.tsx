@@ -23,8 +23,7 @@ vi.mock('next/link', () => ({
 }));
 
 const SLUG = 'abcDEF1234';
-const props = (slug = SLUG) =>
-	({ params: Promise.resolve({ slug }) }) as PageProps<'/t/[slug]'>;
+const props = (slug = SLUG) => ({ params: Promise.resolve({ slug }) });
 
 const share = (team: Team, extra: Partial<SharedTeam> = {}) =>
 	shares.set(SLUG, { slug: SLUG, team, updatedAt: 1, ...extra });
