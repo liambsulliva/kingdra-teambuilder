@@ -38,8 +38,9 @@ Server code, and any test that reads files with `node:fs` or `node:path`, runs i
 `tests/setup/dom.tsx` runs before the simple and comprehensive files:
 
 - jsdom gets small stand-ins for `<dialog>` (with `close` fired in a later task, as browsers do), Web Animations, `matchMedia`, `ResizeObserver` and the clipboard. The dialog stand-in does not react to Escape: a test presses Escape by removing `open` and dispatching `close`, as the browser would.
-- Clerk and `next/link` are mocked. `tests/helpers/env.ts` exposes:
-  - `auth` (signed in or out, or a Clerk that failed to load)
+- Clerk and `next/link` are mocked. The header's sign-in and account hooks (`src/lib/auth/clerkFlow.ts`, `src/lib/auth/clerkAccount.ts`) are replaced by the stand-ins in `tests/helpers/authMock.ts`, which accept the password and the code in its `MOCK` and refuse every other. Their own tests, against a mocked Clerk, are colocated in `src/lib/auth/__tests__`. `tests/helpers/env.ts` exposes:
+  - `auth` (signed in or out, or a Clerk that failed to load), set before rendering
+  - `setAuth`, which changes it under a mounted app, as a session starting or ending does
   - `setViewport` (phone, tablet, reduced motion)
   - `mockApi` (route fetches by URL fragment, with defaults for every `/api/*` route and PokeAPI)
   - `clipboard`
@@ -57,6 +58,7 @@ Server code, and any test that reads files with `node:fs` or `node:path`, runs i
 | Card view | toggle and saved choice, two to a row, 2×3 slots, hinge only on closed cards and `data-still` with fancy animations off, controls inside the card with the mode toggle on the name row and no chevron, open from card or icon, search | `flows-library` |
 | Dialogs | new team (name, default name, Enter, casual, generation resets format, cancel, close, Escape, backdrop), switch to import and stay open, import team (disabled, no Pokémon, error clears on retry, full backup, headerless text takes the open format, several teams in one toast, skipped species, casual fallback format), paste set (Escape keeps the card), delete member, apply fix | `flows-library`, `flows-card`, `flows-inspector`, `simple/app` |
 | Header | save status labels (exact, danger only on error), the save swim (guest and account saves, frames, bubbles only behind, early stop, error, reduced motion), theme, card sprites, fancy animations (on for a new viewer, saved choice restored), sign in, Clerk unavailable, toasts | `flows-library`, `flows-motion`, `stress-persistence`, `simple/app` |
+| Sign-in and account | wrong password (one message, both fields marked), sign in and sign out from the menu, create an account through the emailed code (wrong code refused), forgotten password to a new one, sign-in methods, a wrong current password marks only its field, two-step account delete, the toast after a Google or Discord sign-in that didn't finish | `simple/sign-in` |
 | Card | every member of every team (name, dex number, types, format-specific key rows, four move slots), nature row with its stats or Neutral, key rows and move slots open editors, type badge to matchups, shiny, copy, paste, delete, Escape, empty desk, empty-team summary (issue count on competitive only), evolution line and branching evolutions, Details, Smogon sets (one, several, none, failure, casual format), support moves | `flows-card` |
 | Always a member on the card | first add goes on the card, removing/boxing/moving the carded member hands it to its neighbour, a box or team swap hands it to the incoming one, reopening a team brings back its last member, a stale memory falls back to the first, blocked storage, and the fuzz checks it after every action | `simple/store`, `stress-store-fuzz`, `flows-mobile` |
 | Drop on the card | a party member is selected; a suggestion, Box Pokémon or another team's member joins the party and is selected; the card's move slots count as the card; a full party refuses newcomers; no Preview or Compare control on desktop, tablet or phone | `flows-drag`, `simple/drag`, `simple/app`, `flows-layouts` |
@@ -71,7 +73,7 @@ Server code, and any test that reads files with `node:fs` or `node:path`, runs i
 | Data | fixture invariants, learnset/ability/item/training validity, stats, natures, tier tabs, type chart, Showdown round-trip of all 275 sets, every team and a full backup, damaged text, Frustration keeps happiness 255 | `stress-data` |
 | Validation | Showdown's validator on every competitive team, counting and attribution, determinism, every offered fix clears its problem, pinned legal and illegal sets | `stress-validator` |
 | Store fuzz | 3,000 random actions with invariants after each (a member always on the card included), sets intact while travelling, fill and empty every team, pack all 275 into boxes and back, duplicate and delete all | `stress-store-fuzz` |
-| API | library (auth, new account, normalize, migrate, prefer the new library, bad bodies), roles, sets, suggestions (default format, cache headers, fallbacks), validate | `simple/api` |
+| API | library (auth, new account, normalize, migrate, prefer the new library, bad bodies, delete), roles, sets, suggestions (default format, cache headers, fallbacks), validate | `simple/api` |
 
 ## Known issues
 

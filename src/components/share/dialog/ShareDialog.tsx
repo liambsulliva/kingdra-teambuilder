@@ -170,10 +170,12 @@ export const ShareDialog = () => {
 				open
 				onClose={close}
 				title={`Stop sharing ${team.name}?`}
+				width={420}
 				footer={
 					<>
 						<span className='flex-1' />
 						<Button
+							autoFocus
 							onClick={() => setIsStopping(false)}
 							className='max-md:h-[40px]'
 						>
@@ -213,6 +215,7 @@ export const ShareDialog = () => {
 						{showdown}
 						<span className='flex-1 max-md:hidden' />
 						<Button
+							data-autofocus
 							variant='accent'
 							icon='link'
 							onClick={create}
@@ -290,6 +293,7 @@ export const ShareDialog = () => {
 				</div>
 				<Button
 					autoFocus
+					data-autofocus
 					variant={isStale && !isEmpty ? 'secondary' : 'accent'}
 					icon={isCopied ? 'check' : 'duplicate'}
 					onClick={copyUrl}
@@ -369,6 +373,7 @@ export const DeleteSharedDialog = () => {
 				<>
 					<span className='flex-1' />
 					<Button
+						data-autofocus
 						onClick={() => setDialog(null)}
 						disabled={isBusy}
 						className='max-md:h-[40px]'

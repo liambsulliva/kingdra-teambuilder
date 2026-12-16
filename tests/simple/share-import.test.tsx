@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
 	emptyLibrary,
@@ -8,8 +9,14 @@ import {
 } from '@/lib/model';
 import { savedLibrary, useStore } from '@/lib/store';
 import type { Draft, League } from '@/lib/draft/types';
-import { usePersistence } from '@/lib/hooks';
-import { auth, fetchCalls, mockApi, seedLocalLibrary } from '../helpers/env';
+import { deleteCloudLibrary, usePersistence } from '@/lib/hooks';
+import {
+	auth,
+	fetchCalls,
+	mockApi,
+	seedLocalLibrary,
+	setAuth,
+} from '../helpers/env';
 import { flush, render, wait } from '../helpers/render';
 
 const SLUG = 'q7Rk2mXw9B';
@@ -200,5 +207,52 @@ describe('opening a shared team in the app', () => {
 		expect(store().draftMode).toBe(false);
 		expect(saved.teams.at(-1)!.members).toHaveLength(2);
 		expect(names(saved.draft!.teams)).toEqual(['Week 1']);
+	});
+
+	describe('while account saving is paused for a deletion', () => {
+		let arrive: () => void;
+		let undo: () => Promise<void>;
+
+		beforeEach(async () => {
+			auth.isSignedIn = true;
+			mockApi({
+				'/api/library': () => ({ library: account() }),
+				[`/api/shares/${SLUG}`]: () =>
+					new Promise((resolve) => (arrive = () => resolve(share()))),
+			});
+			await mount();
+			await act(async () => void (undo = await deleteCloudLibrary()));
+			fetchCalls.length = 0;
+		});
+
+		it.each(['before', 'after'])(
+			'adds and saves the team once when it arrives %s the undo',
+			async (when) => {
+				if (when === 'before') {
+					arrive();
+					await flush();
+					expect(names(store().library.teams)).toEqual(['Account team']);
+					expect(window.location.search).toContain(SLUG);
+				}
+				await act(() => undo());
+				arrive();
+				await flush();
+				expect(names(store().library.teams)).toEqual([
+					'Account team',
+					'Rain Room',
+				]);
+				await wait(900);
+				expect(names(puts().at(-1)!.teams)).toContain('Rain Room');
+			}
+		);
+
+		it('adds the team to the guest library once the account is gone', async () => {
+			arrive();
+			await flush();
+			act(() => setAuth({ isSignedIn: false }));
+			await flush();
+			expect(names(store().library.teams)).toContain('Rain Room');
+			expect(puts()).toHaveLength(0);
+		});
 	});
 });

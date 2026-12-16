@@ -215,6 +215,43 @@ button:not(:disabled),
 	}
 }
 
+/* A typed code digit lands with a squash and stretch: wide and short, then tall and narrow, then at rest. */
+@keyframes digit-pop {
+	0% {
+		transform: scale(1.14, 0.86);
+	}
+	45% {
+		transform: scale(0.95, 1.06);
+	}
+	100% {
+		transform: none;
+	}
+}
+/* The code boxes look the same in every state, so the caret alone marks the one being typed in. */
+.code-box:focus-visible {
+	outline: none;
+	border-radius: 0.375rem;
+}
+.code-box[data-filled] {
+	animation: digit-pop 320ms cubic-bezier(0.34, 1.7, 0.5, 1);
+}
+
+/* A menu grows out of the corner nearest its button and settles past full size by a hair. */
+@keyframes menu-pop {
+	0% {
+		transform: scale(0.9, 0.82);
+		opacity: 0;
+	}
+	60% {
+		transform: scale(1.015, 1.03);
+		opacity: 1;
+	}
+	100% {
+		transform: none;
+		opacity: 1;
+	}
+}
+
 .scrollbar-none {
 	scrollbar-width: none;
 }

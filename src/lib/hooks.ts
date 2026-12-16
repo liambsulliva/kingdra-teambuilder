@@ -53,12 +53,17 @@ const readLocal = (): Library | null => {
 
 const writeLocal = (library: Library) => storage.set(LOCAL_KEY, JSON.stringify(library)) && storage.set(GUEST_KEY, '1');
 
+/** The newest account save, settled or not, so deleting the account can wait for it to land first. */
+let lastPut: Promise<unknown> = Promise.resolve();
+
 const putCloud = async (library: Library) => {
-	const res = await fetch('/api/library', {
+	const request = fetch('/api/library', {
 		method: 'PUT',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ library }),
 	});
+	lastPut = request.catch(() => {});
+	const res = await request;
 	if (!res.ok) throw new Error(`Save failed (${res.status})`);
 };
 
@@ -83,6 +88,39 @@ const addShared = (team: Team) => {
 	store.addTeams([{ ...team, id: uid(), members: team.members.map((m) => ({ ...m, uid: uid() })) }]);
 	store.toast('success', `Added ${team.name} to your teams`);
 };
+
+/** The mounted usePersistence puts its own pause here. Calling it stops account saves and returns how to start them again. */
+const persistence = { pause: (): (() => void) => () => {} };
+
+/**
+ * Deletes the account's saved library, for an account that is about to be deleted. Resolves to an undo for when the
+ * account survives after all.
+ *
+ * Saving stops first. The session cookie outlives the account by up to a minute, so a save landing after the delete
+ * would write the library back under an account that no longer exists.
+ */
+export async function deleteCloudLibrary(): Promise<() => Promise<void>> {
+	const resume = persistence.pause();
+	try {
+		await lastPut;
+		const backup = await getCloud();
+		if (!backup.ok) throw new Error(`Load failed (${backup.status})`);
+		const res = await fetch('/api/library', { method: 'DELETE' });
+		if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+		return async () => {
+			try {
+				if (backup.library) await putCloud(backup.library);
+			} catch {
+				useStore.getState().setSave('error');
+			} finally {
+				resume();
+			}
+		};
+	} catch (error) {
+		resume();
+		throw error;
+	}
+}
 
 /**
  * Loads the library, merges guest work into the account on sign-in, and
@@ -135,6 +173,14 @@ export function usePersistence() {
 		void landShared();
 	};
 
+	/** A failed list is only missing the marks on shared teams: creating a link returns the one the team has, and deleting asks again. */
+	const loadLinks = () => {
+		const mine = attempt.current;
+		listLinks()
+			.then((links) => mine === attempt.current && loadShareLinks(byTeam(links)))
+			.catch(() => undefined);
+	};
+
 	const loadAccount = async (request: Promise<Loaded>) => {
 		// Guest edits still waiting to be written must reach storage before the merge reads it.
 		flushSave.current();
@@ -175,10 +221,7 @@ export function usePersistence() {
 		storage.remove(GUEST_KEY);
 		storage.remove(LOCAL_KEY);
 		mode.current = 'account';
-		// without the list the dialog still works, because creating a link returns the one the team has
-		listLinks()
-			.then((links) => mine === attempt.current && loadShareLinks(byTeam(links)))
-			.catch(() => undefined);
+		loadLinks();
 		// Edits made while the merge was saving still need saving.
 		// Resuming Draft Mode rebuilds the object but changes nothing saved; only an edit moves updatedAt.
 		const latest = savedLibrary(useStore.getState());
@@ -190,6 +233,31 @@ export function usePersistence() {
 		void landShared();
 		return 'ok';
 	};
+
+	useEffect(() => {
+		persistence.pause = () => {
+			const was = mode.current;
+			// An edit still waiting out its delay is written now, so the delete takes it too and an undo brings it back.
+			flushSave.current();
+			// A load still on its way must not finish: for a new account it ends in a save.
+			attempt.current++;
+			mode.current = null;
+			return () => {
+				if (!was) return void loadAccount(getCloud());
+				mode.current = was;
+				// the pause can have deleted the account's links, and a shared team that arrived during it is still waiting
+				if (was === 'account') {
+					resetShareLinks('account');
+					loadLinks();
+				}
+				void landShared();
+			};
+		};
+		return () => {
+			persistence.pause = () => () => {};
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
 	// Before Clerk: load whatever this browser can show without it.
 	useEffect(() => {

@@ -94,7 +94,7 @@ interface State {
 	/** Party member picked inside the open Box. */
 	boxPartyUid: string | null;
 	boxIndex: number;
-	dialog: null | 'newTeam' | 'importTeam' | 'importSet' | 'deleteMember' | 'fix' | 'draftSetup' | 'releasePick' | 'share' | 'deleteShared';
+	dialog: null | 'newTeam' | 'importTeam' | 'importSet' | 'deleteMember' | 'fix' | 'draftSetup' | 'releasePick' | 'share' | 'deleteShared' | 'signIn';
 	/** Whose links `shareLinks` holds. A guest's are only remembered in this browser. */
 	shareOwner: 'guest' | 'account';
 	/** The link of each shared team, by team id. Kept out of `library`, so sharing never saves it. */

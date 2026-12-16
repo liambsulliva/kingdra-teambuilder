@@ -20,6 +20,9 @@ vi.mock('@/lib/db', () => ({
 			server.updates.push(update.$set.library);
 			server.doc = { ...(server.doc ?? {}), ...update.$set };
 		},
+		deleteOne: async () => {
+			server.doc = null;
+		},
 	},
 }));
 
@@ -92,6 +95,23 @@ describe('/api/library', () => {
 		expect(body.migrated).toBeUndefined();
 		server.doc = { pokemonParty: [] };
 		expect(await (await library.GET()).json()).toEqual({ library: null });
+	});
+
+	it('deletes the account\'s library, and a new one can be saved after it', async () => {
+		server.doc = { clerkUserId: 'user_1', library: { teams: [{ name: 'Stored' }] } };
+		const res = await library.DELETE();
+		expect(await res.json()).toEqual({ deleted: true });
+		expect(server.doc).toBeNull();
+		expect(await (await library.GET()).json()).toEqual({ library: null });
+		expect((await put({ library: emptyLibrary() })).status).toBe(200);
+	});
+
+	it('refuses a signed-out delete before touching the database', async () => {
+		server.userId = null;
+		server.doc = { clerkUserId: 'user_1' };
+		expect((await library.DELETE()).status).toBe(401);
+		expect(server.doc).not.toBeNull();
+		expect(server.connects).toBe(0);
 	});
 
 	// Known issue: `body.library` is read off a null body, so the route throws instead of answering 400.

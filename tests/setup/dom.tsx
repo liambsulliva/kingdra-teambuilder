@@ -12,17 +12,47 @@ import { resetEnv } from '../helpers/env';
 // animations (AnimatePresence) finish and the next view mounts.
 MotionGlobalConfig.skipAnimations = true;
 
-vi.mock('@clerk/nextjs', () => {
-	const auth = () => (globalThis as unknown as { __auth: { isLoaded: boolean; isSignedIn: boolean; failed: boolean } }).__auth;
-	return {
-		useAuth: () => auth(),
-		// A Clerk that failed to load shows neither state, only its failure fallback.
-		Show: ({ when, children }: { when: string; children: React.ReactNode }) =>
-			!auth().failed && (when === 'signed-in') === auth().isSignedIn ? <>{children}</> : null,
-		ClerkFailed: ({ children }: { children: React.ReactNode }) => (auth().failed ? <>{children}</> : null),
-		SignInButton: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-		UserButton: () => <span data-testid='user-button' />,
+vi.mock('@clerk/nextjs', async () => {
+	const { useSyncExternalStore } = await import('react');
+	interface AuthGlobals {
+		__auth: { isLoaded: boolean; isSignedIn: boolean; failed: boolean };
+		__authStore: { subscribe(cb: () => void): () => void; version(): number };
+	}
+	const env = () => globalThis as unknown as AuthGlobals;
+	// Re-renders on setAuth, as Clerk's own hook does when a session starts or ends.
+	const useAuth = () => {
+		useSyncExternalStore(env().__authStore.subscribe, env().__authStore.version, env().__authStore.version);
+		return env().__auth;
 	};
+	return {
+		useAuth,
+		// A Clerk that failed to load shows neither state, only its failure fallback.
+		Show: ({ when, children }: { when: string; children: React.ReactNode }) => {
+			const auth = useAuth();
+			return !auth.failed && (when === 'signed-in') === auth.isSignedIn ? <>{children}</> : null;
+		},
+		ClerkFailed: ({ children }: { children: React.ReactNode }) => (useAuth().failed ? <>{children}</> : null),
+	};
+});
+
+// The header's sign-in and account hooks talk to Clerk; these stand-ins keep the same contract and never leave the page.
+// MOCK in tests/helpers/authMock.ts lists the password and the code they accept.
+vi.mock('@/lib/auth/clerkFlow', async () => {
+	const { useMockAuthFlow } = await import('../helpers/authMock');
+	const { setAuth } = await import('../helpers/env');
+	return {
+		useClerkAuthFlow: (onDone: () => void) =>
+			useMockAuthFlow(() => {
+				setAuth({ isSignedIn: true });
+				onDone();
+			}),
+	};
+});
+
+vi.mock('@/lib/auth/clerkAccount', async () => {
+	const { useMockAccount } = await import('../helpers/authMock');
+	const { setAuth } = await import('../helpers/env');
+	return { useClerkAccount: () => useMockAccount(() => setAuth({ isSignedIn: false })) };
 });
 
 vi.mock('next/link', () => ({

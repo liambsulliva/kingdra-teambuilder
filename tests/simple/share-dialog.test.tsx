@@ -8,13 +8,16 @@ import {
 	type Team,
 } from '@/lib/model';
 import { teamHash, type ShareLink } from '@/lib/share';
+import { deleteCloudLibrary } from '@/lib/hooks';
 import { useStore } from '@/lib/store';
+import { MOCK } from '../helpers/authMock';
 import {
 	auth,
 	clipboard,
 	fetchCalls,
 	mockApi,
 	seedLocalLibrary,
+	setAuth,
 } from '../helpers/env';
 import {
 	button,
@@ -25,7 +28,9 @@ import {
 	hasText,
 	openDialog,
 	queryButton,
+	queryByLabel,
 	renderApp,
+	type,
 	wait,
 } from '../helpers/render';
 
@@ -244,6 +249,17 @@ describe('sharing from an account', () => {
 		expect(store().library.teams.map(({ name }) => name)).toEqual(['Sun']);
 	});
 
+	it('asks for the links again when a deleted account is kept after all', async () => {
+		links = [linkFor(library.teams[1], 'slugBBBBBB')];
+		await renderApp();
+		let undo = async () => {};
+		await act(async () => void (undo = await deleteCloudLibrary()));
+		links = [];
+		await act(() => undo());
+		await flush();
+		expect(hasText('Shared', byName(/Open Sun/))).toBe(false);
+	});
+
 	it('never stops the link of the last team, which cannot be deleted', async () => {
 		library.teams = library.teams.slice(0, 1);
 		links = [linkFor(library.teams[0], 'slugAAAAAA')];
@@ -323,5 +339,44 @@ describe('sharing as a guest', () => {
 		await click(button('Delete?'));
 		expect(store().library.teams).toHaveLength(1);
 		expect(calls('DELETE', '/api/shares')).toHaveLength(0);
+	});
+
+	it('opens the sign-in dialog in its place, then shares from the account', async () => {
+		await renderApp();
+		await share();
+		await press('Sign in to manage links');
+		expect(document.querySelectorAll('dialog[open]')).toHaveLength(1);
+		const [email, password] = dialog().querySelectorAll('input');
+		expect(document.activeElement).toBe(email);
+		type(email, MOCK.email);
+		type(password, MOCK.password);
+		await press('Sign in');
+		await wait(50);
+		expect(byLabel('Account')).toBeTruthy();
+		expect(openDialog()).toBeNull();
+		await share();
+		expect(says('Guest links')).toBe(false);
+		expect(queryButton('Sign in to manage links', dialog())).toBeNull();
+	});
+
+	it('leaves sign-in closed after another tab signs in and out', async () => {
+		await renderApp();
+		await share();
+		await press('Sign in to manage links');
+		act(() => setAuth({ isSignedIn: true }));
+		await flush();
+		expect(openDialog()).toBeNull();
+		act(() => setAuth({ isSignedIn: false }));
+		await flush();
+		expect(queryByLabel('Sign in to sync your teams')).toBeTruthy();
+		expect(openDialog()).toBeNull();
+	});
+
+	it('offers no sign-in when Clerk cannot load', async () => {
+		auth.failed = true;
+		await renderApp();
+		await share();
+		expect(queryButton('Create link', dialog())).toBeTruthy();
+		expect(queryButton('Sign in to manage links', dialog())).toBeNull();
 	});
 });
