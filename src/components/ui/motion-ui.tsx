@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { animate, motion, useMotionValue, useTransform } from 'motion/react';
+import { animate, AnimatePresence, motion, useMotionValue, useTransform } from 'motion/react';
 import { useStore } from '@/lib/store';
+import { useReducedMotion } from '@/lib/hooks';
 
 /** A number that counts to its new value over 300 ms. */
 export function TickNumber({ value, className = '' }: { value: number; className?: string }) {
@@ -162,5 +163,54 @@ export function ElasticSlider({
 				/>
 			</motion.div>
 		</div>
+	);
+}
+
+const SWAP_SLIDE = 24;
+
+/**
+ * Swaps one view for another in place. The old view slides out as the new one slides in from the side `dir` points
+ * to, and the box springs to the new height. With reduced motion the views cut.
+ */
+export function ViewSwap({ id, dir = 1, children }: { id: string; dir?: 1 | -1; children: React.ReactNode }) {
+	const inner = useRef<HTMLDivElement>(null);
+	const reduced = useReducedMotion();
+	const [height, setHeight] = useState<number | null>(null);
+	useEffect(() => {
+		const el = inner.current;
+		if (!el) return;
+		const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, []);
+	const slide = reduced ? 0 : SWAP_SLIDE;
+	return (
+		// The 4 px of padding keeps focus rings and the digit pop inside the clip.
+		<motion.div
+			className='-m-1 overflow-hidden'
+			initial={false}
+			animate={height === null ? undefined : { height }}
+			transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 38 }}
+		>
+			<div ref={inner} className='relative p-1'>
+				<AnimatePresence mode='popLayout' initial={false} custom={dir}>
+					<motion.div
+						key={id}
+						custom={dir}
+						variants={{
+							enter: (d: number) => ({ opacity: 0, x: d * slide }),
+							rest: { opacity: 1, x: 0 },
+							exit: (d: number) => ({ opacity: 0, x: -d * slide }),
+						}}
+						initial='enter'
+						animate='rest'
+						exit='exit'
+						transition={{ duration: reduced ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+					>
+						{children}
+					</motion.div>
+				</AnimatePresence>
+			</div>
+		</motion.div>
 	);
 }
