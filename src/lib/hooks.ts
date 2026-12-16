@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '@clerk/nextjs';
-import { emptyLibrary, normalizeLibrary, type Library, type Team } from './model';
+import { emptyLibrary, normalizeLibrary, uid, type Library, type Team } from './model';
 import { savedLibrary, useOpenTeam, useStore, type Validation } from './store';
 import { MERGED_QUERY, MOBILE_QUERY } from './breakpoints';
 import { cachedMoveIndex, moveIndex } from './dex';
 import { draftIssues } from './draft/draft';
+import { loadShared, type SharedResult } from './shareApi';
 
 const LOCAL_KEY = 'kingdra.library.v2';
 const GUEST_KEY = 'kingdra.guest-unsynced';
@@ -67,6 +68,22 @@ const getCloud = (): Promise<Loaded> =>
 		.then(async (res) => (res.ok ? { ok: true as const, library: ((await res.json()) as { library: Library | null }).library } : { ok: false as const, status: res.status }))
 		.catch(() => ({ ok: false as const, status: 0 }));
 
+const sharedSlug = () => new URLSearchParams(window.location.search).get('import');
+
+const clearSharedSlug = () => {
+	const url = new URL(window.location.href);
+	url.searchParams.delete('import');
+	window.history.replaceState(null, '', url);
+};
+
+const addShared = (team: Team) => {
+	const store = useStore.getState();
+	// a draft keeps only rostered Pokémon, which would empty most shared teams
+	store.setDraftMode(false);
+	store.addTeams([{ ...team, id: uid(), members: team.members.map((m) => ({ ...m, uid: uid() })) }]);
+	store.toast('success', `Added ${team.name} to your teams`);
+};
+
 /**
  * Loads the library, merges guest work into the account on sign-in, and
  * autosaves every change.
@@ -87,6 +104,22 @@ export function usePersistence() {
 	const early = useRef<Promise<Loaded> | null>(null);
 	/** Writes a save still waiting out its delay. */
 	const flushSave = useRef(() => {});
+	const shared = useRef<Promise<SharedResult> | null>(null);
+
+	const landShared = async () => {
+		const request = shared.current;
+		if (!request) return;
+		const result = await request;
+		// a load that started meanwhile would replace the team, so that load lands it instead
+		if (!mode.current || shared.current !== request) return;
+		shared.current = null;
+		const { toast } = useStore.getState();
+		// the slug stays in the URL, so a reload tries again
+		if (result === 'failed') return toast('error', "Couldn't load the shared team");
+		clearSharedSlug();
+		if (result === 'gone') return toast('error', 'That link no longer works');
+		addShared(result.team);
+	};
 
 	const loadGuest = () => {
 		flushSave.current();
@@ -95,6 +128,7 @@ export function usePersistence() {
 		hydrate(readLocal() ?? emptyLibrary());
 		setSave('local');
 		mode.current = 'guest';
+		void landShared();
 	};
 
 	const loadAccount = async (request: Promise<Loaded>) => {
@@ -144,11 +178,14 @@ export function usePersistence() {
 			putCloud(latest)
 				.then(() => setSave('saved'))
 				.catch(() => setSave('error'));
+		void landShared();
 		return 'ok';
 	};
 
 	// Before Clerk: load whatever this browser can show without it.
 	useEffect(() => {
+		const slug = sharedSlug();
+		if (slug) shared.current ??= loadShared(slug);
 		if (storage.get(ACCOUNT_KEY) === '1') {
 			early.current = getCloud();
 			void loadAccount(early.current);
