@@ -74,7 +74,7 @@ const SharedTeamPage = ({ slug, team, expiresAt }: SharedTeam) => {
 				<section
 					aria-label='Team'
 					style={{ '--rows': HEADER_ROWS + rows.length } as CSSProperties}
-					className='mt-2 grid grid-cols-1 gap-x-8 gap-y-9 md:mt-10 md:grid-cols-2 md:gap-y-10 min-[1000px]:grid-cols-3 min-[1280px]:mt-14 min-[1280px]:grid-cols-[56px_repeat(6,minmax(0,1fr))] min-[1280px]:gap-x-5 min-[1280px]:gap-y-0 min-[1280px]:[grid-template-rows:repeat(var(--rows),auto)]'
+					className='mt-8 grid grid-cols-1 gap-x-8 gap-y-9 md:mt-10 md:grid-cols-2 md:gap-y-10 min-[1000px]:grid-cols-3 min-[1280px]:mt-14 min-[1280px]:grid-cols-[56px_repeat(6,minmax(0,1fr))] min-[1280px]:gap-x-5 min-[1280px]:gap-y-0 min-[1280px]:[grid-template-rows:repeat(var(--rows),auto)]'
 				>
 					<div
 						aria-hidden
