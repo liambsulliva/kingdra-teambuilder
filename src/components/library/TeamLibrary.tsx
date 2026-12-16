@@ -8,7 +8,7 @@ import { PokemonIcon } from '@/components/pokemon/PokemonIcon';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { formatInfo, formatLabel, formatsForGen } from '@/lib/dex';
 import { accepts, type DragData } from '@/lib/drag';
-import { exportTeam } from '@/lib/showdown';
+import { byTeam, listLinks } from '@/lib/shareApi';
 import { MAX_TEAM_SIZE, type PokemonSet, type Team } from '@/lib/model';
 import { useStore } from '@/lib/store';
 import { openTeamWithMotion, selectWithLift } from '@/components/motion/choreography';
@@ -162,9 +162,18 @@ function TeamName({ team, open, children }: { team: Team; open: boolean; childre
 
 /** The format and size line on a closed team. The open team shows its controls in this line instead. */
 function TeamMeta({ team }: { team: Team }) {
+	const isShared = useStore((s) => !!s.shareLinks[team.id]);
 	return (
-		<span className='truncate text-xs text-muted'>
-			{formatLabel(team)} - {team.members.length}/{MAX_TEAM_SIZE}
+		<span className='flex items-center gap-1.5 text-xs text-muted'>
+			<span className='truncate'>
+				{formatLabel(team)} - {team.members.length}/{MAX_TEAM_SIZE}
+			</span>
+			{isShared && (
+				<span title='Shared'>
+					<Icon name='link' size={12} />
+					<span className='sr-only'>Shared</span>
+				</span>
+			)}
 		</span>
 	);
 }
@@ -285,19 +294,27 @@ function TeamControls({ team, withMode, compact }: { team: Team; withMode?: bool
 	const isAnalysis = useStore((s) => s.teamAnalysis);
 	const showTeamAnalysis = useStore((s) => s.showTeamAnalysis);
 	const toast = useStore((s) => s.toast);
+	const setDialog = useStore((s) => s.setDialog);
 	const [confirming, setConfirming] = useState(false);
 	// The league sets a draft team's format, so it shows as a label, not a select.
 	const draftMode = useStore((s) => s.draftMode);
 	const value = team.mode === 'casual' ? `casual:${team.gen}` : team.format;
 	const label = team.mode === 'casual' ? `Gen ${team.gen}` : `Gen ${team.gen} ${formatInfo(team.format, team.gen)?.name ?? team.format}`;
-	const copy = async () => {
-		if (!team.members.length) return toast('error', 'This team has no Pokémon to export');
-		try {
-			await navigator.clipboard.writeText(exportTeam(team));
-			toast('success', `${team.name} copied as Showdown text`);
-		} catch {
-			toast('error', "Couldn't copy to the clipboard");
+	const isShared = useStore((s) => !!s.shareLinks[team.id]);
+	const share = () => (team.members.length || isShared ? setDialog('share') : toast('error', 'This team has no Pokémon to share'));
+	const askDelete = async () => {
+		const { shareOwner, hasShareLinks, loadShareLinks, library } = useStore.getState();
+		// deleteTeam refuses the last team, so its link must not stop first
+		if (shareOwner === 'guest' || library.teams.length <= 1) return setConfirming(true);
+		if (!hasShareLinks) {
+			try {
+				loadShareLinks(byTeam(await listLinks()));
+			} catch {
+				return toast('error', `Couldn't check ${team.name} for a link, so it can't be deleted yet`);
+			}
 		}
+		if (useStore.getState().shareLinks[team.id]) setDialog('deleteShared');
+		else setConfirming(true);
 	};
 	return (
 		<div className='flex h-[16px] items-center'>
@@ -332,7 +349,7 @@ function TeamControls({ team, withMode, compact }: { team: Team; withMode?: bool
 			{/* Draft Mode has its own team tabs */}
 			{!draftMode && team.members.length > 0 && <IconButton size='sm' icon='team' label='Team analysis' selected={isAnalysis} onClick={() => showTeamAnalysis(!isAnalysis)} />}
 			<IconButton size='sm' icon='duplicate' label='Duplicate team' onClick={() => duplicateTeam(team.id)} />
-			<IconButton size='sm' icon='export' label='Copy as Showdown text' onClick={copy} />
+			<IconButton size='sm' icon='share' label='Share team' onClick={share} />
 			{confirming ? (
 				<button
 					type='button'
@@ -344,7 +361,7 @@ function TeamControls({ team, withMode, compact }: { team: Team; withMode?: bool
 					Delete?
 				</button>
 			) : (
-				<IconButton size='sm' icon='trash' label='Delete team' tooltipAlign='end' onClick={() => setConfirming(true)} />
+				<IconButton size='sm' icon='trash' label='Delete team' tooltipAlign='end' onClick={askDelete} />
 			)}
 		</div>
 	);

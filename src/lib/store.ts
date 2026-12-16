@@ -20,6 +20,8 @@ import { abilitiesFor, canUseSpecies, defaultAbility, defaultLevel, formatLabel,
 import { acceptable, addRefusal, entriesFor, fillsRoster, markDropped, newRosterEntry, pickState, rosterSet, startDraft, suggestions, teamRefusal, teamSpecies, withCoachPicks, type Suggestion } from './draft/draft';
 import { ROSTER_SIDE } from './draft/analysis';
 import type { Draft, DraftSettings, League } from './draft/types';
+import { saveGuestLink, type ShareLinks } from './shareApi';
+import type { ShareLink } from './share';
 
 export type InspectorView =
 	| 'card'
@@ -92,7 +94,13 @@ interface State {
 	/** Party member picked inside the open Box. */
 	boxPartyUid: string | null;
 	boxIndex: number;
-	dialog: null | 'newTeam' | 'importTeam' | 'importSet' | 'deleteMember' | 'fix' | 'draftSetup' | 'releasePick';
+	dialog: null | 'newTeam' | 'importTeam' | 'importSet' | 'deleteMember' | 'fix' | 'draftSetup' | 'releasePick' | 'share' | 'deleteShared' | 'signIn';
+	/** Whose links `shareLinks` holds. A guest's are only remembered in this browser. */
+	shareOwner: 'guest' | 'account';
+	/** The link of each shared team, by team id. Kept out of `library`, so sharing never saves it. */
+	shareLinks: ShareLinks;
+	/** False until an account's whole list has arrived. */
+	hasShareLinks: boolean;
 	pendingFix: PendingFix | null;
 	toasts: Toast[];
 	save: SaveStatus;
@@ -130,6 +138,10 @@ interface Actions {
 	setSave(status: SaveStatus): void;
 	noteLocalWrite(): void;
 	setDialog(dialog: State['dialog']): void;
+	resetShareLinks(owner: State['shareOwner']): void;
+	loadShareLinks(links: ShareLinks): void;
+	putShareLink(link: ShareLink): void;
+	dropShareLink(teamId: string): void;
 	setMerged(merged: boolean): void;
 	setSpriteSet(spriteSet: SpriteSet): void;
 	setTeamView(teamView: TeamView): void;
@@ -432,6 +444,9 @@ export const useStore = create<Store>()((set, get) => {
 		boxPartyUid: null,
 		boxIndex: 0,
 		dialog: null,
+		shareOwner: 'guest',
+		shareLinks: {},
+		hasShareLinks: false,
 		pendingFix: null,
 		toasts: [],
 		save: 'local',
@@ -469,6 +484,14 @@ export const useStore = create<Store>()((set, get) => {
 		setSave: (save) => set({ save }),
 		noteLocalWrite: () => set((s) => ({ localWrites: s.localWrites + 1 })),
 		setDialog: (dialog) => set({ dialog }),
+		resetShareLinks: (shareOwner) => set({ shareOwner, shareLinks: {}, hasShareLinks: false }),
+		// a link made while the list was on its way is newer than the list
+		loadShareLinks: (links) => set((s) => ({ shareLinks: { ...links, ...s.shareLinks }, hasShareLinks: true })),
+		putShareLink: (link) => {
+			if (link.expiresAt !== undefined) saveGuestLink(link);
+			set((s) => ({ shareLinks: { ...s.shareLinks, [link.teamId]: link } }));
+		},
+		dropShareLink: (teamId) => set((s) => ({ shareLinks: Object.fromEntries(Object.entries(s.shareLinks).filter(([id]) => id !== teamId)) })),
 		setSpriteSet: (spriteSet) => {
 			try {
 				localStorage.setItem(SPRITE_KEY, spriteSet);

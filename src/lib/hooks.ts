@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '@clerk/nextjs';
-import { emptyLibrary, normalizeLibrary, type Library, type Team } from './model';
+import { emptyLibrary, normalizeLibrary, uid, type Library, type Team } from './model';
 import { savedLibrary, useOpenTeam, useStore, type Validation } from './store';
 import { MERGED_QUERY, MOBILE_QUERY } from './breakpoints';
 import { cachedMoveIndex, moveIndex } from './dex';
 import { draftIssues } from './draft/draft';
+import { byTeam, listLinks, loadShared, readGuestLinks, type SharedResult } from './shareApi';
 
 const LOCAL_KEY = 'kingdra.library.v2';
 const GUEST_KEY = 'kingdra.guest-unsynced';
@@ -72,6 +73,22 @@ const getCloud = (): Promise<Loaded> =>
 		.then(async (res) => (res.ok ? { ok: true as const, library: ((await res.json()) as { library: Library | null }).library } : { ok: false as const, status: res.status }))
 		.catch(() => ({ ok: false as const, status: 0 }));
 
+const sharedSlug = () => new URLSearchParams(window.location.search).get('import');
+
+const clearSharedSlug = () => {
+	const url = new URL(window.location.href);
+	url.searchParams.delete('import');
+	window.history.replaceState(null, '', url);
+};
+
+const addShared = (team: Team) => {
+	const store = useStore.getState();
+	// a draft keeps only rostered Pokémon, which would empty most shared teams
+	store.setDraftMode(false);
+	store.addTeams([{ ...team, id: uid(), members: team.members.map((m) => ({ ...m, uid: uid() })) }]);
+	store.toast('success', `Added ${team.name} to your teams`);
+};
+
 /** The mounted usePersistence puts its own pause here. Calling it stops account saves and returns how to start them again. */
 const persistence = { pause: (): (() => void) => () => {} };
 
@@ -125,6 +142,24 @@ export function usePersistence() {
 	const early = useRef<Promise<Loaded> | null>(null);
 	/** Writes a save still waiting out its delay. */
 	const flushSave = useRef(() => {});
+	const resetShareLinks = useStore((s) => s.resetShareLinks);
+	const loadShareLinks = useStore((s) => s.loadShareLinks);
+	const shared = useRef<Promise<SharedResult> | null>(null);
+
+	const landShared = async () => {
+		const request = shared.current;
+		if (!request) return;
+		const result = await request;
+		// a load that started meanwhile would replace the team, so that load lands it instead
+		if (!mode.current || shared.current !== request) return;
+		shared.current = null;
+		const { toast } = useStore.getState();
+		// the slug stays in the URL, so a reload tries again
+		if (result === 'failed') return toast('error', "Couldn't load the shared team");
+		clearSharedSlug();
+		if (result === 'gone') return toast('error', 'That link no longer works');
+		addShared(result.team);
+	};
 
 	const loadGuest = () => {
 		flushSave.current();
@@ -132,7 +167,18 @@ export function usePersistence() {
 		mode.current = null;
 		hydrate(readLocal() ?? emptyLibrary());
 		setSave('local');
+		resetShareLinks('guest');
+		loadShareLinks(readGuestLinks());
 		mode.current = 'guest';
+		void landShared();
+	};
+
+	/** A failed list is only missing the marks on shared teams: creating a link returns the one the team has, and deleting asks again. */
+	const loadLinks = () => {
+		const mine = attempt.current;
+		listLinks()
+			.then((links) => mine === attempt.current && loadShareLinks(byTeam(links)))
+			.catch(() => undefined);
 	};
 
 	const loadAccount = async (request: Promise<Loaded>) => {
@@ -141,6 +187,7 @@ export function usePersistence() {
 		const mine = ++attempt.current;
 		mode.current = null;
 		setSave('saving');
+		resetShareLinks('account');
 		const result = await request;
 		if (mine !== attempt.current) return 'stale';
 		if (!result.ok) return result.status;
@@ -174,6 +221,7 @@ export function usePersistence() {
 		storage.remove(GUEST_KEY);
 		storage.remove(LOCAL_KEY);
 		mode.current = 'account';
+		loadLinks();
 		// Edits made while the merge was saving still need saving.
 		// Resuming Draft Mode rebuilds the object but changes nothing saved; only an edit moves updatedAt.
 		const latest = savedLibrary(useStore.getState());
@@ -182,6 +230,7 @@ export function usePersistence() {
 			putCloud(latest)
 				.then(() => setSave('saved'))
 				.catch(() => setSave('error'));
+		void landShared();
 		return 'ok';
 	};
 
@@ -194,8 +243,14 @@ export function usePersistence() {
 			attempt.current++;
 			mode.current = null;
 			return () => {
-				if (was) mode.current = was;
-				else void loadAccount(getCloud());
+				if (!was) return void loadAccount(getCloud());
+				mode.current = was;
+				// the pause can have deleted the account's links, and a shared team that arrived during it is still waiting
+				if (was === 'account') {
+					resetShareLinks('account');
+					loadLinks();
+				}
+				void landShared();
 			};
 		};
 		return () => {
@@ -206,6 +261,8 @@ export function usePersistence() {
 
 	// Before Clerk: load whatever this browser can show without it.
 	useEffect(() => {
+		const slug = sharedSlug();
+		if (slug) shared.current ??= loadShared(slug);
 		if (storage.get(ACCOUNT_KEY) === '1') {
 			early.current = getCloud();
 			void loadAccount(early.current);

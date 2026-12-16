@@ -209,19 +209,24 @@ describe('the open team', () => {
 		expect(lastToast()?.message).toBe(`Duplicated ${lib.teams[0].name}`);
 	});
 
-	it('copies the team as Showdown text, and explains an empty team or a blocked clipboard', async () => {
-		await click(byLabel('Copy as Showdown text'));
-		await flush();
+	it('copies the team as Showdown text from the share dialog, and explains an empty team or a blocked clipboard', async () => {
+		const copy = async () => {
+			await click(byLabel('Share team'));
+			await click(button('Copy Showdown text', openDialog()!));
+			await flush();
+		};
+		await copy();
 		expect(clipboard.text).toBe(exportTeam(lib.teams[0]));
+		expect(openDialog()).toBeNull();
 		clipboard.fail = true;
-		await click(byLabel('Copy as Showdown text'));
-		await flush();
-		expect(lastToast()).toMatchObject({ kind: 'error', message: "Couldn't copy to the clipboard" });
+		await copy();
+		expect(hasText("Couldn't copy to the clipboard", openDialog()!)).toBe(true);
+		await click(byLabel('Close', openDialog()!));
 		for (const m of [...open().members]) s().removeMember(m.uid);
 		await flush();
-		await click(byLabel('Copy as Showdown text'));
-		await flush();
-		expect(lastToast()?.message).toBe('This team has no Pokémon to export');
+		await click(byLabel('Share team'));
+		expect(openDialog()).toBeNull();
+		expect(lastToast()?.message).toBe('This team has no Pokémon to share');
 	});
 
 	it('asks before deleting, and cancels when focus leaves the confirm button', async () => {
@@ -241,7 +246,7 @@ describe('the open team', () => {
 		for (const view of ['list', 'cards']) {
 			if (view === 'cards') await click(byLabel('Card view'));
 			const c = card(open().id);
-			for (const label of ['Competitive. Switch to casual', 'Duplicate team', 'Copy as Showdown text', 'Delete team']) {
+			for (const label of ['Competitive. Switch to casual', 'Duplicate team', 'Share team', 'Delete team']) {
 				expect(c.contains(byLabel(label)), `${view}: ${label}`).toBe(true);
 			}
 			expect(c.querySelector('select'), view).not.toBeNull();

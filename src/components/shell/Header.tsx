@@ -210,12 +210,18 @@ export function DraftToggle({ tooltip }: { tooltip?: 'below' | 'none' }) {
 }
 
 const SignIn = () => {
-	const [isOpen, setIsOpen] = useState(false);
-	const flow = useClerkAuthFlow(() => setIsOpen(false));
+	const isOpen = useStore((s) => s.dialog === 'signIn');
+	const setDialog = useStore((s) => s.setDialog);
+	const close = () => {
+		if (useStore.getState().dialog === 'signIn') setDialog(null);
+	};
+	const flow = useClerkAuthFlow(close);
+	// signing in from another tab unmounts this, and it must not come back open after signing out
+	useEffect(() => close, []); // eslint-disable-line react-hooks/exhaustive-deps
 	return (
 		<>
-			<IconButton icon='account' label='Sign in to sync your teams' tooltipAlign='end' onClick={() => setIsOpen(true)} />
-			<AuthDialog open={isOpen} onClose={() => setIsOpen(false)} flow={flow} />
+			<IconButton icon='account' label='Sign in to sync your teams' tooltipAlign='end' onClick={() => setDialog('signIn')} />
+			<AuthDialog open={isOpen} onClose={close} flow={flow} />
 		</>
 	);
 };
