@@ -102,7 +102,7 @@ const reach =
 
 const render = () => renderHook(() => useClerkAuthFlow(onDone)).result;
 
-beforeEach(() => {
+const reset = () => {
 	signIn = makeSignIn();
 	signUp = makeSignUp();
 	clerk.signIn = signIn;
@@ -110,7 +110,14 @@ beforeEach(() => {
 	clerk.session = null;
 	clerk.signOut.mockClear();
 	onDone.mockClear();
-});
+};
+/** Starts the next case of a looped test from a fresh hook and fresh mocks. */
+const startOver = () => {
+	cleanup();
+	reset();
+};
+
+beforeEach(reset);
 
 afterEach(() => {
 	cleanup();
@@ -132,28 +139,30 @@ describe('sign in', () => {
 		expect(flow.current.busy).toBeNull();
 	});
 
-	it.each(['form_password_incorrect', 'form_identifier_not_found'])(
-		'answers %s with the combined message and counts every failure',
-		async (code) => {
+	it('answers a wrong password and an unknown email with the combined message and counts every failure', async () => {
+		for (const code of [
+			'form_password_incorrect',
+			'form_identifier_not_found',
+		]) {
 			signIn.password.mockImplementation(refusal(code, 'password'));
 			const flow = render();
 			await act(() => flow.current.signIn('a@b.co', 'nope'));
 			await act(() => flow.current.signIn('a@b.co', 'nope'));
-			expect(flow.current.error).toBe(AUTH_ERRORS.credentials);
-			expect(flow.current.failures).toBe(2);
-			expect(onDone).not.toHaveBeenCalled();
+			expect(flow.current.error, code).toBe(AUTH_ERRORS.credentials);
+			expect(flow.current.failures, code).toBe(2);
+			expect(onDone, code).not.toHaveBeenCalled();
+			startOver();
 		}
-	);
+	});
 
-	it.each(['needs_client_trust', 'needs_second_factor'])(
-		'emails a code on %s and finishes with it',
-		async (status) => {
+	it('emails a code for a new device or a second factor and finishes with it', async () => {
+		for (const status of ['needs_client_trust', 'needs_second_factor']) {
 			signIn.supportedSecondFactors = [{ strategy: 'email_code' }];
 			signIn.password.mockImplementation(reach(signIn, status));
 			const flow = render();
 			await act(() => flow.current.signIn('a@b.co', 'hunter22'));
-			expect(signIn.mfa.sendEmailCode).toHaveBeenCalledOnce();
-			expect(flow.current).toMatchObject({
+			expect(signIn.mfa.sendEmailCode, status).toHaveBeenCalledOnce();
+			expect(flow.current, status).toMatchObject({
 				view: 'deviceCode',
 				email: 'a@b.co',
 				resendIn: 30,
@@ -161,12 +170,13 @@ describe('sign in', () => {
 
 			signIn.mfa.verifyEmailCode.mockImplementation(reach(signIn, 'complete'));
 			await act(() => flow.current.submitCode('424242'));
-			expect(signIn.mfa.verifyEmailCode).toHaveBeenCalledWith({
+			expect(signIn.mfa.verifyEmailCode, status).toHaveBeenCalledWith({
 				code: '424242',
 			});
-			expect(onDone).toHaveBeenCalledOnce();
+			expect(onDone, status).toHaveBeenCalledOnce();
+			startOver();
 		}
-	);
+	});
 
 	it('refuses a second factor it has no view for', async () => {
 		signIn.supportedSecondFactors = [{ strategy: 'totp' }];
@@ -210,23 +220,30 @@ describe('sign up', () => {
 		expect(onDone).toHaveBeenCalledOnce();
 	});
 
-	it.each([
-		['form_identifier_exists', 'email_address', AUTH_ERRORS.emailTaken],
-		['form_param_format_invalid', 'email_address', AUTH_ERRORS.emailInvalid],
-		['form_password_length_too_short', 'password', AUTH_ERRORS.passwordShort],
-		['form_password_pwned', 'password', AUTH_ERRORS.passwordBreached],
-		['too_many_requests', undefined, AUTH_ERRORS.tooManyTries],
-		[
-			'sign_up_mode_restricted',
-			undefined,
-			'Clerk says sign_up_mode_restricted',
-		],
-	])('maps %s', async (code, param, message) => {
-		signUp.create.mockImplementation(refusal(code, param));
-		const flow = render();
-		act(() => flow.current.go('signUp'));
-		await act(() => flow.current.signUp('a@b.co', 'x'));
-		expect(flow.current).toMatchObject({ view: 'signUp', error: message });
+	it("maps Clerk's refusals to our messages", async () => {
+		const cases: [string, string | undefined, string][] = [
+			['form_identifier_exists', 'email_address', AUTH_ERRORS.emailTaken],
+			['form_param_format_invalid', 'email_address', AUTH_ERRORS.emailInvalid],
+			['form_password_length_too_short', 'password', AUTH_ERRORS.passwordShort],
+			['form_password_pwned', 'password', AUTH_ERRORS.passwordBreached],
+			['too_many_requests', undefined, AUTH_ERRORS.tooManyTries],
+			[
+				'sign_up_mode_restricted',
+				undefined,
+				'Clerk says sign_up_mode_restricted',
+			],
+		];
+		for (const [code, param, message] of cases) {
+			signUp.create.mockImplementation(refusal(code, param));
+			const flow = render();
+			act(() => flow.current.go('signUp'));
+			await act(() => flow.current.signUp('a@b.co', 'x'));
+			expect(flow.current, code).toMatchObject({
+				view: 'signUp',
+				error: message,
+			});
+			startOver();
+		}
 	});
 });
 
@@ -256,7 +273,7 @@ describe('password reset', () => {
 });
 
 describe('a locked account', () => {
-	it('tells the wrong password that locked it from an ordinary one', async () => {
+	it('tells the wrong password that locked it from an ordinary one, and says how long a lock lasts', async () => {
 		signIn.password.mockImplementation(() =>
 			Promise.resolve({
 				error: new ClerkAPIResponseError('locked', {
@@ -276,9 +293,8 @@ describe('a locked account', () => {
 		expect(flow.current.error).toBe(
 			'Too many wrong tries have locked this account.'
 		);
-	});
 
-	it('says how long the lock lasts', async () => {
+		startOver();
 		signIn.password.mockImplementation(() =>
 			Promise.resolve({
 				error: new ClerkAPIResponseError('locked', {
@@ -293,9 +309,9 @@ describe('a locked account', () => {
 				}),
 			})
 		);
-		const flow = render();
-		await act(() => flow.current.signIn('a@b.co', 'nope'));
-		expect(flow.current.error).toBe(
+		const timed = render();
+		await act(() => timed.current.signIn('a@b.co', 'nope'));
+		expect(timed.current.error).toBe(
 			'Too many wrong tries have locked this account for 59 minutes.'
 		);
 	});
@@ -387,19 +403,19 @@ describe('resend', () => {
 });
 
 describe('providers', () => {
-	it.each(['google', 'discord'] as const)(
-		'leaves the page for %s and stays busy',
-		async (provider) => {
+	it('leaves the page for Google or Discord and stays busy', async () => {
+		for (const provider of ['google', 'discord'] as const) {
 			const flow = render();
 			await act(() => flow.current.withProvider(provider));
-			expect(signIn.sso).toHaveBeenCalledWith({
+			expect(signIn.sso, provider).toHaveBeenCalledWith({
 				strategy: `oauth_${provider}`,
 				redirectUrl: '/',
 				redirectCallbackUrl: '/sso-callback',
 			});
 			expect(flow.current.busy).toBe(provider);
+			startOver();
 		}
-	);
+	});
 
 	it('starts from a fresh sign-in after a failed password', async () => {
 		const failed = makeSignIn('sia_failed');

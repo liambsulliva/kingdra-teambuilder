@@ -17,23 +17,17 @@ const pick = (species: string, ability?: string) => ({
 });
 
 describe('ability-aware matchups', () => {
-	it('makes Rotom-Wash immune to Ground, since Levitate is its only ability', () => {
+	it('gives a pick an immunity from its set ability or from every ability it could have, never from only some', () => {
 		expect(pickAbilities(team, pick('Rotom-Wash'))).toEqual(['Levitate']);
 		expect(pickTakes(team, pick('Rotom-Wash'), 'Ground')).toBe(0);
-	});
-
-	it('makes Gastrodon immune to Water when Storm Drain is set', () => {
 		expect(pickTakes(team, pick('Gastrodon', 'Storm Drain'), 'Water')).toBe(0);
 		expect(pickTakes(team, pick('Gastrodon', 'Sticky Hold'), 'Water')).toBe(1);
-	});
-
-	it('gives a draft pick no immunity that only some of its abilities have', () => {
 		expect(pickTakes(team, pick('Gastrodon'), 'Water')).toBe(1);
 		expect(pickTakes(team, pick('Bronzong'), 'Ground')).toBe(2);
 		expect(pickTakes(team, pick('Bronzong'), 'Fire')).toBe(2);
 	});
 
-	it('halves and doubles damage for the abilities that scale it', () => {
+	it('halves and doubles damage for the abilities that scale it, and lets only super effective hits through Wonder Guard', () => {
 		expect(damageTaken(team, 'Ice', ['Grass', 'Ground'], ['Thick Fat'])).toBe(
 			2
 		);
@@ -41,9 +35,6 @@ describe('ability-aware matchups', () => {
 			2
 		);
 		expect(damageTaken(team, 'Ghost', ['Rock'], ['Purifying Salt'])).toBe(0.5);
-	});
-
-	it('lets only super effective hits through Wonder Guard', () => {
 		expect(pickTakes(team, pick('Shedinja'), 'Normal')).toBe(0);
 		expect(pickTakes(team, pick('Shedinja'), 'Fire')).toBe(2);
 	});

@@ -11,7 +11,7 @@ const SIX = ['Pikachu', 'Charizard', 'Lapras', 'Snorlax', 'Gengar', 'Dragonite']
 beforeEach(() => resetStore());
 
 describe('which drops are accepted', () => {
-	it('lets a suggestion onto a party cell while there is room or a member to replace', () => {
+	it('lets a suggestion onto a party cell or another team while there is room or a member to replace, and the team can use it', () => {
 		const cand: DragData = { kind: 'candidate', species: 'Mew' };
 		expect(accepts(cand, { kind: 'party', index: 0 })).toBe(true);
 		SIX.forEach((p) => s().addMember(p));
@@ -19,40 +19,30 @@ describe('which drops are accepted', () => {
 		expect(accepts(cand, { kind: 'party', index: 3 })).toBe(true);
 		expect(accepts(cand, { kind: 'boxcell', box: 0, slot: 0 })).toBe(false);
 		expect(accepts(cand, undefined)).toBe(false);
-	});
 
-	it('lets a suggestion onto another team only if it has room (or a member to replace) and can use the species', () => {
 		s().createTeam({ name: 'Old', gen: 1, format: 'gen1ou' });
 		s().openTeam(named('Team 1').id);
 		const old = named('Old').id;
-		expect(accepts({ kind: 'candidate', species: 'Mew' }, { kind: 'teamslot', teamId: old, index: 0 })).toBe(true);
+		expect(accepts(cand, { kind: 'teamslot', teamId: old, index: 0 })).toBe(true);
 		expect(accepts({ kind: 'candidate', species: 'Garchomp' }, { kind: 'teamslot', teamId: old, index: 0 })).toBe(false);
-		expect(accepts({ kind: 'candidate', species: 'Mew' }, { kind: 'teamslot', teamId: 'missing', index: 0 })).toBe(false);
+		expect(accepts(cand, { kind: 'teamslot', teamId: 'missing', index: 0 })).toBe(false);
 	});
 
-	it('removes an own member released outside any target, but not another team’s', () => {
-		s().addMember('Pikachu');
-		const own: DragData = { kind: 'member', uid: open().members[0].uid, teamId: open().id };
-		expect(accepts(own, undefined)).toBe(true);
-		expect(accepts({ ...own, teamId: 'other' }, undefined)).toBe(false);
-	});
-
-	it('lets a member move to another team’s card, never its own', () => {
+	it('lets an own member out, around the party, to the Box or to another team; another team’s member needs room in the party', () => {
 		s().createTeam({ name: 'B' });
 		s().openTeam(named('Team 1').id);
 		s().addMember('Pikachu');
-		const drag: DragData = { kind: 'member', uid: open().members[0].uid, teamId: open().id };
-		expect(accepts(drag, { kind: 'teamslot', teamId: named('B').id, index: 0 })).toBe(true);
-		expect(accepts(drag, { kind: 'teamslot', teamId: open().id, index: 0 })).toBe(false);
-		expect(accepts(drag, { kind: 'teamslot', teamId: 'missing', index: 0 })).toBe(false);
-	});
-
-	it('lets an own member reorder and go to the Box; another team’s member needs room in the party', () => {
-		s().addMember('Pikachu');
 		const own: DragData = { kind: 'member', uid: open().members[0].uid, teamId: open().id };
+		const foreign: DragData = { kind: 'member', uid: 'x', teamId: 'other' };
+		expect(accepts(own, undefined), 'released outside any target').toBe(true);
+		expect(accepts(foreign, undefined)).toBe(false);
+
+		expect(accepts(own, { kind: 'teamslot', teamId: named('B').id, index: 0 })).toBe(true);
+		expect(accepts(own, { kind: 'teamslot', teamId: open().id, index: 0 }), 'its own team').toBe(false);
+		expect(accepts(own, { kind: 'teamslot', teamId: 'missing', index: 0 })).toBe(false);
+
 		expect(accepts(own, { kind: 'party', index: 4 })).toBe(true);
 		expect(accepts(own, { kind: 'boxcell', box: 0, slot: 0 })).toBe(true);
-		const foreign: DragData = { kind: 'member', uid: 'x', teamId: 'other' };
 		expect(accepts(foreign, { kind: 'boxcell', box: 0, slot: 0 })).toBe(false);
 		expect(accepts(foreign, { kind: 'party', index: 3 })).toBe(true);
 		SIX.slice(1).forEach((p) => s().addMember(p));

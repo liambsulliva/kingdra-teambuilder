@@ -16,6 +16,7 @@ import {
 	clipboard,
 	fetchCalls,
 	mockApi,
+	resetEnv,
 	seedLocalLibrary,
 	setAuth,
 } from '../helpers/env';
@@ -31,6 +32,7 @@ import {
 	queryByLabel,
 	renderApp,
 	type,
+	unmountAll,
 	wait,
 } from '../helpers/render';
 
@@ -99,7 +101,7 @@ const press = async (name: string) => {
 	await flush();
 };
 
-beforeEach(() => {
+const setup = () => {
 	links = [];
 	answer = {};
 	library = {
@@ -113,17 +115,30 @@ beforeEach(() => {
 		'/api/shares': shares,
 		'/api/library': (_url, init) => (init?.method === 'PUT' ? {} : { library }),
 	});
-});
+};
+/** Starts again inside one test, as the hooks do between tests. */
+const startOver = () => {
+	unmountAll();
+	document.body.innerHTML = '';
+	resetEnv();
+	setup();
+};
+
+beforeEach(setup);
 
 describe('sharing from an account', () => {
 	beforeEach(() => {
 		auth.isSignedIn = true;
 	});
 
-	it('creates and copies a link', async () => {
+	it('creates and copies a link, once the account is under its limit', async () => {
 		await renderApp();
 		await share();
 		expect(says('Guest links')).toBe(false);
+		answer = { status: 409 };
+		await press('Create link');
+		expect(says("You've reached the limit of 100 links")).toBe(true);
+		answer = {};
 		await press('Create link');
 		const { slug } = links[0];
 		expect(says(new RegExp(`/t/${slug}`))).toBe(true);
@@ -139,6 +154,10 @@ describe('sharing from an account', () => {
 		edit();
 		await share();
 		expect(says(/Shows your version from/)).toBe(true);
+		// undoing the edit drops the button again
+		act(() => store().updateSet(library.teams[0].members[0].uid, { item: '' }));
+		expect(queryButton('Update link', dialog())).toBeNull();
+		edit();
 		await press('Update link');
 		expect(says('Updated')).toBe(true);
 		expect(links.map(({ slug }) => slug)).toEqual(['slugAAAAAA']);
@@ -169,36 +188,25 @@ describe('sharing from an account', () => {
 		expect(calls('PUT', '/api/library')).toHaveLength(0);
 	});
 
-	it('drops Update link again when the edit is undone', async () => {
-		links = [linkFor(library.teams[0], 'slugAAAAAA')];
-		await renderApp();
-		edit();
-		await share();
-		expect(queryButton('Update link', dialog())).toBeTruthy();
-		act(() => store().updateSet(library.teams[0].members[0].uid, { item: '' }));
-		expect(queryButton('Update link', dialog())).toBeNull();
-	});
-
-	it('marks a shared team that is closed', async () => {
-		links = [linkFor(library.teams[1], 'slugBBBBBB')];
-		await renderApp();
-		expect(hasText('Shared', byName(/Open Sun/))).toBe(true);
-	});
-
-	it.each([
-		[{ isOffline: true }, "Couldn't update the link"],
-		[{ status: 429 }, 'Too many requests, try again later'],
-		[{ status: 401 }, 'Your session has expired, sign in again'],
-	])('keeps the link after a failed update %o', async (failure, message) => {
-		links = [linkFor(library.teams[0], 'slugAAAAAA')];
-		await renderApp();
-		edit();
-		await share();
-		answer = failure;
-		await press('Update link');
-		expect(says(message)).toBe(true);
-		expect(says(/slugAAAAAA/)).toBe(true);
-		expect(button('Update link', dialog()).disabled).toBe(false);
+	it('keeps the link after a failed update', async () => {
+		const failures = [
+			[{ isOffline: true }, "Couldn't update the link"],
+			[{ status: 429 }, 'Too many requests, try again later'],
+			[{ status: 401 }, 'Your session has expired, sign in again'],
+		] as const;
+		for (const [failure, message] of failures) {
+			startOver();
+			auth.isSignedIn = true;
+			links = [linkFor(library.teams[0], 'slugAAAAAA')];
+			await renderApp();
+			edit();
+			await share();
+			answer = failure;
+			await press('Update link');
+			expect(says(message), message).toBe(true);
+			expect(says(/slugAAAAAA/), message).toBe(true);
+			expect(button('Update link', dialog()).disabled, message).toBe(false);
+		}
 	});
 
 	it('offers a new link when another device stopped this one', async () => {
@@ -214,14 +222,6 @@ describe('sharing from an account', () => {
 		await press('Create link');
 		expect(links).toHaveLength(1);
 		expect(says(/\/t\/slug000000/)).toBe(true);
-	});
-
-	it('says when the account has reached its limit', async () => {
-		answer = { status: 409 };
-		await renderApp();
-		await share();
-		await press('Create link');
-		expect(says("You've reached the limit of 100 links")).toBe(true);
 	});
 
 	it('forgets an error that arrives after the dialog closes', async () => {
@@ -263,9 +263,10 @@ describe('sharing from an account', () => {
 		expect(store().library.teams.map(({ name }) => name)).toEqual(['Sun']);
 	});
 
-	it('asks for the links again when a deleted account is kept after all', async () => {
+	it('marks a shared team that is closed, and asks for the links again when a deleted account is kept after all', async () => {
 		links = [linkFor(library.teams[1], 'slugBBBBBB')];
 		await renderApp();
+		expect(hasText('Shared', byName(/Open Sun/))).toBe(true);
 		let undo = async () => {};
 		await act(async () => void (undo = await deleteCloudLibrary()));
 		links = [];
@@ -335,16 +336,16 @@ describe('sharing as a guest', () => {
 		expect(calls('PUT', '/api/shares')).toHaveLength(0);
 	});
 
-	it('gives the same expiry day as the public page, which uses UTC', async () => {
+	it('gives the same expiry day as the public page, which uses UTC, and forgets an expired link', async () => {
 		const expiresAt = Date.UTC(new Date().getFullYear() + 1, 0, 15, 2);
 		const link = linkFor(library.teams[0], 'slugAAAAAA', { expiresAt });
 		localStorage.setItem('kingdra.guestLinks', JSON.stringify([link]));
 		await renderApp();
 		await share();
 		expect(says('Expires Jan 15')).toBe(true);
-	});
 
-	it('forgets an expired link', async () => {
+		startOver();
+		seedLocalLibrary(library);
 		const old = linkFor(library.teams[0], 'slugAAAAAA', { expiresAt: 1 });
 		localStorage.setItem('kingdra.guestLinks', JSON.stringify([old]));
 		await renderApp();

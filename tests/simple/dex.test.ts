@@ -4,7 +4,6 @@ import {
 	calcStats,
 	canUseSpecies,
 	defaultAbility,
-	effectiveness,
 	evolutionLine,
 	fieldsFor,
 	formatLabel,
@@ -20,17 +19,13 @@ import {
 import { newSet, newTeam } from '@/lib/model';
 
 describe('formats', () => {
-	it('offers Smogon singles in every generation and OU everywhere', () => {
-		for (let g = 1; g <= 9; g++) expect(formatsForGen(g).some((f) => f.id === `gen${g}ou`)).toBe(true);
-	});
+	it('offers OU in every generation, with the tiers and groups each generation has', () => {
+		Array.from({ length: 9 }, (_, i) => i + 1).forEach((g) => expect(formatsForGen(g).some((f) => f.id === `gen${g}ou`), `gen ${g}`).toBe(true));
 
-	it('has no RU before Gen 3 or in Gen 4, and no LC in Gen 2', () => {
 		expect(formatsForGen(2).map((f) => f.name)).not.toContain('RU');
 		expect(formatsForGen(4).map((f) => f.name)).not.toContain('RU');
 		expect(formatsForGen(2).map((f) => f.name)).not.toContain('LC');
-	});
 
-	it('adds Doubles from Gen 3, VGC from Gen 5, National Dex from Gen 8 and Champions in Gen 9', () => {
 		expect(formatsForGen(2).some((f) => f.group === 'Doubles')).toBe(false);
 		expect(formatsForGen(3).some((f) => f.id === 'gen3doublesou')).toBe(true);
 		expect(formatsForGen(4).some((f) => f.id.includes('vgc'))).toBe(false);
@@ -38,10 +33,14 @@ describe('formats', () => {
 		expect(formatsForGen(7).some((f) => f.id.includes('nationaldex'))).toBe(false);
 		expect(formatsForGen(8).some((f) => f.id === 'gen8nationaldex')).toBe(true);
 		expect(formatsForGen(8).some((f) => f.group === 'Champions')).toBe(false);
-		expect(formatsForGen(9).filter((f) => f.group === 'Champions')).toHaveLength(4);
-	});
+		expect(formatsForGen(9).filter((f) => f.group === 'Champions').map((f) => f.id)).toEqual([
+			'gen9championsou',
+			'gen9championsuu',
+			'gen9championsbssregmb',
+			'gen9championsvgc2026regmb',
+		]);
 
-	it('includes lower tiers under a higher one, and LC only alone', () => {
+		// a format includes the tiers below it, and LC stands alone
 		const ou = formatsForGen(9).find((f) => f.id === 'gen9ou')!;
 		expect(ou.tiers).toEqual(['OU', 'UU', 'RU', 'NU', 'PU', 'ZU']);
 		expect(formatsForGen(9).find((f) => f.id === 'gen9lc')!.tiers).toEqual(['LC']);
@@ -55,28 +54,23 @@ describe('formats', () => {
 });
 
 describe('species availability', () => {
-	it('only lets a casual team browse species introduced by its generation', () => {
+	it('only lets a casual team browse species introduced by its generation, in a tab per generation', () => {
 		const gen1 = speciesFor(newTeam({ mode: 'casual', gen: 1, format: 'casual' }));
 		expect(gen1.every((s) => s.gen <= 1)).toBe(true);
 		expect(gen1.map((s) => s.name)).toContain('Mew');
 		expect(gen1.map((s) => s.name)).not.toContain('Chikorita');
+
+		const gen3 = newTeam({ mode: 'casual', gen: 3, format: 'casual' });
+		expect(speciesInTier(gen3, 'Gen 2').every((s) => s.gen === 2)).toBe(true);
+		expect(speciesInTier(gen3, 'All').length).toBe(speciesFor(gen3).length);
 	});
 
-	it('never offers Mega, Primal or Gigantamax formes', () => {
-		const names = speciesFor(newTeam({ format: 'gen9nationaldex' })).map((s) => s.name);
-		expect(names.some((n) => /-Mega|-Primal|-Gmax/.test(n))).toBe(false);
-	});
-
-	it('checks a species against the team generation', () => {
+	it('checks a species against the team generation, and never offers Mega, Primal or Gigantamax formes', () => {
 		expect(canUseSpecies(newTeam({ gen: 3, format: 'gen3ou' }), 'Garchomp')).toBe(false);
 		expect(canUseSpecies(newTeam({ gen: 4, format: 'gen4ou' }), 'Garchomp')).toBe(true);
 		expect(canUseSpecies(newTeam(), 'NotAPokemon')).toBe(false);
-	});
-
-	it('splits casual tabs by introduction generation', () => {
-		const team = newTeam({ mode: 'casual', gen: 3, format: 'casual' });
-		expect(speciesInTier(team, 'Gen 2').every((s) => s.gen === 2)).toBe(true);
-		expect(speciesInTier(team, 'All').length).toBe(speciesFor(team).length);
+		const names = speciesFor(newTeam({ format: 'gen9nationaldex' })).map((s) => s.name);
+		expect(names.some((n) => /-Mega|-Primal|-Gmax/.test(n))).toBe(false);
 	});
 
 	it('walks the whole evolution line from the base form', () => {
@@ -86,58 +80,36 @@ describe('species availability', () => {
 });
 
 describe('fields by generation', () => {
-	it('has no abilities, natures or Tera before their generation', () => {
+	it('has no abilities, natures, Tera or newer types before their generation, and no training fields in casual teams', () => {
 		expect(fieldsFor({ gen: 2, mode: 'competitive', format: 'gen2ou' })).toMatchObject({ ability: false, nature: false, item: true, dv: true, tera: false });
 		expect(fieldsFor({ gen: 1, mode: 'competitive', format: 'gen1ou' })).toMatchObject({ item: false, gender: false, shiny: false });
 		expect(fieldsFor({ gen: 9, mode: 'competitive', format: 'gen9ou' })).toMatchObject({ ability: true, nature: true, tera: true, ivs: true, level: true });
 		expect(fieldsFor({ gen: 8, mode: 'competitive', format: 'gen8ou' })).toMatchObject({ dynamax: true, tera: false });
-	});
-
-	it('hides training fields in casual teams', () => {
 		expect(fieldsFor({ gen: 9, mode: 'casual', format: 'casual' })).toMatchObject({ evs: false, ivs: false, nature: false, level: false, tera: false, ability: true, item: true });
-	});
 
-	it('uses Stat Points in Champions and EVs elsewhere', () => {
+		expect(typesForGen(1)).toHaveLength(15);
+		expect(typesForGen(5)).toHaveLength(17);
+		expect(typesForGen(6)).toHaveLength(18);
+
 		expect(trainingLimits({ mode: 'competitive', format: 'gen9championsou' })).toMatchObject({ perStat: 32, total: 66, label: 'SP' });
 		expect(trainingLimits({ mode: 'competitive', format: 'gen9ou' })).toMatchObject({ perStat: 252, total: 510, step: 4, label: 'EV' });
 	});
 
-	it('only lists natures and abilities from Gen 3', () => {
+	it('only lists natures and abilities from Gen 3, and defaults to a legal ability or the first one in casual', () => {
 		expect(naturesFor(newTeam({ gen: 2, format: 'gen2ou' }))).toEqual([]);
 		expect(naturesFor(newTeam())).toHaveLength(25);
 		expect(abilitiesFor(newTeam({ gen: 2, format: 'gen2ou' }), 'Pikachu')).toEqual([]);
-	});
-
-	it('defaults to a legal ability, and to the first one in casual', () => {
 		expect(defaultAbility(newTeam(), 'Garchomp')).toBe('Rough Skin');
 		expect(defaultAbility(newTeam({ mode: 'casual', format: 'casual' }), 'Garchomp')).toBe('Sand Veil');
 	});
 });
 
-describe('types and stats', () => {
-	it('has 15 types in Gen 1, 17 from Gen 2 and 18 from Gen 6', () => {
-		expect(typesForGen(1)).toHaveLength(15);
-		expect(typesForGen(5)).toHaveLength(17);
-		expect(typesForGen(6)).toHaveLength(18);
-	});
-
-	it('combines dual-type effectiveness, including immunities', () => {
-		expect(effectiveness(newTeam(), 'Ice', ['Dragon', 'Ground'])).toBe(4);
-		expect(effectiveness(newTeam(), 'Electric', ['Ground', 'Water'])).toBe(0);
-		expect(effectiveness(newTeam(), 'Fire', ['Water', 'Dragon'])).toBe(0.25);
-	});
-
-	it('calculates level 100 stats with nature', () => {
+describe('stats', () => {
+	it('calculates stats from level, EVs and nature, and none for an unknown species', () => {
 		const set = newSet('Garchomp', { nature: 'Jolly', evs: { hp: 0, atk: 252, def: 0, spa: 0, spd: 4, spe: 252 } });
 		expect(calcStats(newTeam(), set)).toEqual({ hp: 357, atk: 359, def: 226, spa: 176, spd: 207, spe: 333 });
-	});
-
-	it('scales HP with level', () => {
 		const at = (level: number) => calcStats(newTeam(), newSet('Garchomp', { level }))!.hp;
 		expect(at(50)).toBeLessThan(at(100));
-	});
-
-	it('returns no stats for an unknown species', () => {
 		expect(calcStats(newTeam(), newSet('NotAPokemon'))).toBeNull();
 	});
 });

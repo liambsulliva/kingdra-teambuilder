@@ -14,10 +14,11 @@ import {
 	auth,
 	fetchCalls,
 	mockApi,
+	resetEnv,
 	seedLocalLibrary,
 	setAuth,
 } from '../helpers/env';
-import { flush, render, wait } from '../helpers/render';
+import { flush, render, unmountAll, wait } from '../helpers/render';
 
 const SLUG = 'q7Rk2mXw9B';
 const store = () => useStore.getState();
@@ -49,11 +50,13 @@ const mount = async () => {
 };
 const visit = (query: string) => window.history.replaceState(null, '', query);
 
-beforeEach(() => {
+const setup = () => {
 	useStore.setState({ hydrated: false });
 	visit(`/?import=${SLUG}`);
 	mockApi({ [`/api/shares/${SLUG}`]: share });
-});
+};
+
+beforeEach(setup);
 afterEach(() => visit('/'));
 
 describe('opening a shared team in the app', () => {
@@ -80,13 +83,7 @@ describe('opening a shared team in the app', () => {
 		expect(localStorage.getItem('kingdra.library.v2')).toContain('Rain Room');
 	});
 
-	it('asks for nothing without a slug', async () => {
-		visit('/');
-		await mount();
-		expect(fetchCalls).toHaveLength(0);
-	});
-
-	it('says so when the link is gone, and never requests a malformed slug', async () => {
+	it('says so when the link is gone, and asks for nothing with a malformed slug or none', async () => {
 		mockApi({
 			[`/api/shares/${SLUG}`]: () => new Response('{}', { status: 404 }),
 		});
@@ -101,8 +98,13 @@ describe('opening a shared team in the app', () => {
 
 		visit('/?import=../library');
 		fetchCalls.length = 0;
-		await mount();
+		const malformed = await mount();
 		expect(lastToast()?.message).toBe('That link no longer works');
+		expect(fetchCalls).toHaveLength(0);
+		malformed.unmount();
+
+		visit('/');
+		await mount();
 		expect(fetchCalls).toHaveLength(0);
 	});
 
@@ -213,7 +215,7 @@ describe('opening a shared team in the app', () => {
 		let arrive: () => void;
 		let undo: () => Promise<void>;
 
-		beforeEach(async () => {
+		const pause = async () => {
 			auth.isSignedIn = true;
 			mockApi({
 				'/api/library': () => ({ library: account() }),
@@ -223,11 +225,12 @@ describe('opening a shared team in the app', () => {
 			await mount();
 			await act(async () => void (undo = await deleteCloudLibrary()));
 			fetchCalls.length = 0;
-		});
+		};
 
-		it.each(['before', 'after'])(
-			'adds and saves the team once when it arrives %s the undo',
-			async (when) => {
+		beforeEach(pause);
+
+		it('adds and saves the team once when it arrives before or after the undo', async () => {
+			for (const when of ['before', 'after']) {
 				if (when === 'before') {
 					arrive();
 					await flush();
@@ -237,14 +240,19 @@ describe('opening a shared team in the app', () => {
 				await act(() => undo());
 				arrive();
 				await flush();
-				expect(names(store().library.teams)).toEqual([
+				expect(names(store().library.teams), when).toEqual([
 					'Account team',
 					'Rain Room',
 				]);
 				await wait(900);
-				expect(names(puts().at(-1)!.teams)).toContain('Rain Room');
+				expect(names(puts().at(-1)!.teams), when).toContain('Rain Room');
+				if (when === 'after') break;
+				unmountAll();
+				resetEnv();
+				setup();
+				await pause();
 			}
-		);
+		});
 
 		it('adds the team to the guest library once the account is gone', async () => {
 			arrive();

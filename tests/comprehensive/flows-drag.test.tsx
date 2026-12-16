@@ -76,64 +76,49 @@ describe('dragging a suggestion', () => {
 		expect(s().selectedUid).toBe(open().members[0].uid);
 	});
 
-	it('onto the card of a team with members adds it and puts it on the card', async () => {
+	it('onto the card or a move slot of a team with members adds it and puts it on the card', async () => {
 		drop({ kind: 'candidate', species: 'Garchomp' }, { kind: 'card' });
 		await flush();
 		expect(open().members.map((m) => m.species)).toEqual(['Pikachu', 'Eevee', 'Garchomp']);
 		expect(s().selectedUid).toBe(open().members[2].uid);
 		expect(byLabel('Garchomp set')).toBeTruthy();
-	});
-
-	it('onto a move slot does the same: the card is one drop target', async () => {
-		drop({ kind: 'candidate', species: 'Garchomp' }, { kind: 'moveslot', slot: 1 });
+		// the card is one drop target, move slots included
+		drop({ kind: 'candidate', species: 'Mew' }, { kind: 'moveslot', slot: 1 });
 		await flush();
-		expect(open().members.at(-1)!.species).toBe('Garchomp');
+		expect(open().members.at(-1)!.species).toBe('Mew');
 		expect(s().selectedUid).toBe(open().members.at(-1)!.uid);
 	});
 
-	it('onto the card of a full team is refused with a shake, and the card keeps its member', async () => {
+	it('onto the card or the end of a full party is refused with a shake, unless it lands on a member', async () => {
 		await openTeam(full());
 		const before = open().members.map((m) => m.uid);
 		const carded = s().selectedUid;
-		const shake = s().rejectedAt;
-		drop({ kind: 'candidate', species: 'Mew' }, { kind: 'card' });
-		expect(open().members.map((m) => m.uid)).toEqual(before);
-		expect(s().selectedUid).toBe(carded);
-		expect(s().rejectedAt).toBeGreaterThan(shake);
-	});
-
-	it('onto a party cell inserts it there', () => {
-		drop({ kind: 'candidate', species: 'Garchomp' }, { kind: 'party', index: 1 });
-		expect(open().members.map((m) => m.species)).toEqual(['Pikachu', 'Garchomp', 'Eevee']);
-	});
-
-	it('onto a full party is rejected with a shake, unless it lands on a member', async () => {
-		await openTeam(full());
-		const before = open().members.map((m) => m.uid);
-		const shake = s().rejectedAt;
-		drop({ kind: 'candidate', species: 'Mew' }, { kind: 'party', index: 6 });
-		expect(open().members.map((m) => m.uid)).toEqual(before);
-		expect(s().rejectedAt).toBeGreaterThan(shake);
+		[{ kind: 'card' as const }, { kind: 'party' as const, index: 6 }].forEach((over) => {
+			const shake = s().rejectedAt;
+			drop({ kind: 'candidate', species: 'Mew' }, over);
+			expect(open().members.map((m) => m.uid), over.kind).toEqual(before);
+			expect(s().selectedUid, over.kind).toBe(carded);
+			expect(s().rejectedAt, over.kind).toBeGreaterThan(shake);
+		});
 		drop({ kind: 'candidate', species: 'Mew' }, { kind: 'party', index: 2 });
 		expect(open().members[2]).toMatchObject({ uid: before[2], species: 'Mew' });
 	});
 
-	it('onto another team’s card adds it there without opening that team', () => {
+	it('onto a party cell inserts it there, and released nowhere does nothing', () => {
+		drop({ kind: 'candidate', species: 'Mew' }, undefined);
+		expect(open().members).toHaveLength(2);
+		drop({ kind: 'candidate', species: 'Garchomp' }, { kind: 'party', index: 1 });
+		expect(open().members.map((m) => m.species)).toEqual(['Pikachu', 'Garchomp', 'Eevee']);
+	});
+
+	it('onto another team’s card adds it there without opening that team, unless its generation lacks it', () => {
 		const target = lib.teams.find((t) => t.members.length < 6 && t.id !== roomy.id && t.gen === 9 && t.mode === 'competitive')!;
 		drop({ kind: 'candidate', species: 'Mew' }, { kind: 'teamslot', teamId: target.id, index: 5 });
 		expect(team(target.id).members.at(-1)!.species).toBe('Mew');
 		expect(open().id).toBe(roomy.id);
-	});
-
-	it('onto a generation that lacks it is refused', () => {
 		drop({ kind: 'candidate', species: 'Garchomp' }, { kind: 'teamslot', teamId: old.id, index: 0 });
 		expect(team(old.id).members.map((m) => m.species)).toEqual(['Gible']);
 		expect(lastToast()?.message).toBe("Garchomp can't be used in Gen 3 (Gen 3 - OU)");
-	});
-
-	it('released nowhere does nothing', () => {
-		drop({ kind: 'candidate', species: 'Mew' }, undefined);
-		expect(open().members).toHaveLength(2);
 	});
 });
 
@@ -160,7 +145,9 @@ describe('dragging a party member', () => {
 		expect(open().members.map((m) => m.species)).toEqual(['Pikachu', 'Eevee']);
 	});
 
-	it('within the party reorders', () => {
+	it('within the party reorders, and onto its own team’s card does nothing', () => {
+		drop(drag(), { kind: 'teamslot', teamId: roomy.id, index: 0 });
+		expect(open().members.map((m) => m.species)).toEqual(['Pikachu', 'Eevee']);
 		drop(drag(), { kind: 'party', index: 1 });
 		expect(open().members.map((m) => m.species)).toEqual(['Eevee', 'Pikachu']);
 	});
@@ -174,26 +161,19 @@ describe('dragging a party member', () => {
 		expect(open().members.map((m) => m.uid)).toContain(stored.uid);
 	});
 
-	it('onto another team moves it there with its set', () => {
+	it('onto another team moves it there with its set, or swaps with the member it lands on', () => {
 		const target = lib.teams.find((t) => t.members.length < 6 && t.gen === 9 && t.id !== roomy.id)!;
 		const set = pikachu();
 		drop(drag(), { kind: 'teamslot', teamId: target.id, index: 5 });
 		expect(team(target.id).members.at(-1)).toEqual(set);
 		expect(open().members.map((m) => m.uid)).not.toContain(set.uid);
-	});
 
-	it('onto a member of a full team swaps the two', () => {
-		const target = full();
-		const set = pikachu();
-		const displaced = target.members[0];
-		drop(drag(), { kind: 'teamslot', teamId: target.id, index: 0 });
-		expect(team(target.id).members[0]).toEqual(set);
+		const crowded = full();
+		const eevee = open().members[0];
+		const displaced = crowded.members[0];
+		drop({ kind: 'member', uid: eevee.uid, species: 'Eevee', teamId: roomy.id }, { kind: 'teamslot', teamId: crowded.id, index: 0 });
+		expect(team(crowded.id).members[0]).toEqual(eevee);
 		expect(open().members[0]).toEqual(displaced);
-	});
-
-	it('onto its own team’s card does nothing', () => {
-		drop(drag(), { kind: 'teamslot', teamId: roomy.id, index: 0 });
-		expect(open().members.map((m) => m.species)).toEqual(['Pikachu', 'Eevee']);
 	});
 
 	it('that barely moves is a tap: nothing on desktop, the action sheet on a phone', () => {
@@ -205,39 +185,31 @@ describe('dragging a party member', () => {
 		expect(s().mobileActionUid).toBe(pikachu().uid);
 	});
 
-	it('from a closed team into the open party moves it in', () => {
+	it('from a closed team into the open party or onto the card moves it in, and the card takes it', async () => {
 		const from = lib.teams.find((t) => t.members.length > 1 && t.id !== roomy.id)!;
-		const set = from.members[0];
-		drop({ kind: 'member', uid: set.uid, species: set.species, teamId: from.id }, { kind: 'party', index: 2 });
-		expect(open().members[2]).toEqual(set);
-		expect(team(from.id).members.map((m) => m.uid)).not.toContain(set.uid);
-	});
+		const [first, second] = from.members;
+		drop({ kind: 'member', uid: first.uid, species: first.species, teamId: from.id }, { kind: 'party', index: 2 });
+		expect(open().members[2]).toEqual(first);
+		expect(team(from.id).members.map((m) => m.uid)).not.toContain(first.uid);
 
-	it('from a closed team onto the card joins the party and goes on the card', async () => {
-		const from = lib.teams.find((t) => t.members.length > 1 && t.id !== roomy.id)!;
-		const set = from.members[0];
-		drop({ kind: 'member', uid: set.uid, species: set.species, teamId: from.id }, { kind: 'card' });
+		drop({ kind: 'member', uid: second.uid, species: second.species, teamId: from.id }, { kind: 'card' });
 		await flush();
-		expect(open().members.at(-1)).toEqual(set);
-		expect(s().selectedUid).toBe(set.uid);
-		expect(team(from.id).members.map((m) => m.uid)).not.toContain(set.uid);
+		expect(open().members.at(-1)).toEqual(second);
+		expect(s().selectedUid).toBe(second.uid);
+		expect(team(from.id).members.map((m) => m.uid)).not.toContain(second.uid);
 	});
 
-	it('from a closed team onto the card of a full party stays put', async () => {
-		await openTeam(full());
-		const from = lib.teams.find((t) => t.members.length > 1 && t.id !== s().openTeamId && t.id !== roomy.id)!;
+	it('from a closed team onto the card of a full party, or released anywhere else, stays put', async () => {
+		const from = lib.teams.find((t) => t.members.length > 1 && t.id !== roomy.id && t.id !== full().id)!;
 		const set = from.members[0];
-		drop({ kind: 'member', uid: set.uid, species: set.species, teamId: from.id }, { kind: 'card' });
-		expect(team(from.id).members[0]).toEqual(set);
-	});
-
-	it('from a closed team released anywhere else stays put', () => {
-		const from = lib.teams.find((t) => t.members.length > 1 && t.id !== roomy.id)!;
-		const set = from.members[0];
+		const member: DragData = { kind: 'member', uid: set.uid, species: set.species, teamId: from.id };
 		for (const over of [undefined, { kind: 'boxcell' as const, box: 0, slot: 0 }]) {
-			drop({ kind: 'member', uid: set.uid, species: set.species, teamId: from.id }, over);
+			drop(member, over);
 			expect(team(from.id).members[0]).toEqual(set);
 		}
+		await openTeam(full());
+		drop(member, { kind: 'card' });
+		expect(team(from.id).members[0]).toEqual(set);
 	});
 });
 
@@ -250,20 +222,17 @@ describe('dragging an evolution stage', () => {
 		expect(open().members).toHaveLength(0);
 	});
 
-	it('is refused where that stage does not exist yet', () => {
+	it('does nothing anywhere but another team, and is refused where that stage does not exist yet', () => {
 		const pikachu = open().members[0];
+		drop({ kind: 'evolution', uid: pikachu.uid, species: 'Raichu', teamId: roomy.id }, { kind: 'party', index: 1 });
+		expect(open().members[0].species).toBe('Pikachu');
+
 		drop({ kind: 'evolution', uid: pikachu.uid, species: 'Raichu', teamId: roomy.id }, { kind: 'teamslot', teamId: old.id, index: 1 });
 		expect(team(old.id).members.map((m) => m.species)).toEqual(['Gible', 'Raichu']);
 		const eevee = open().members[0];
 		drop({ kind: 'evolution', uid: eevee.uid, species: 'Sylveon', teamId: roomy.id }, { kind: 'teamslot', teamId: old.id, index: 2 });
 		expect(team(old.id).members.map((m) => m.species)).toEqual(['Gible', 'Raichu']);
 		expect(lastToast()?.message).toBe("Sylveon can't be used in Gen 3 (Gen 3 - OU)");
-	});
-
-	it('does nothing anywhere but another team', () => {
-		const pikachu = open().members[0];
-		drop({ kind: 'evolution', uid: pikachu.uid, species: 'Raichu', teamId: roomy.id }, { kind: 'party', index: 1 });
-		expect(open().members[0].species).toBe('Pikachu');
 	});
 });
 
@@ -284,8 +253,10 @@ describe('dragging from the Box', () => {
 		expect(s().library.boxes[0].slots[b.slot]!.uid).toBe(pikachu.uid);
 	});
 
-	it('to another cell moves or swaps it, across boxes too', () => {
+	it('to another cell moves or swaps it, across boxes too, and released nowhere does nothing', () => {
 		const a = first();
+		drop({ kind: 'boxset', box: 0, slot: a.slot }, undefined);
+		expect(s().library.boxes[0].slots[a.slot]!.uid).toBe(a.set.uid);
 		const empty = s().library.boxes[1].slots.findIndex((x) => !x);
 		drop({ kind: 'boxset', box: 0, slot: a.slot }, { kind: 'boxcell', box: 1, slot: empty });
 		expect(s().library.boxes[1].slots[empty]!.uid).toBe(a.set.uid);
@@ -306,42 +277,27 @@ describe('dragging from the Box', () => {
 		expect(s().library.boxes[0].slots[b.slot]!.uid).toBe(b.set.uid);
 		expect(open().members.map((m) => m.uid)).not.toContain(b.set.uid);
 	});
-
-	it('released nowhere does nothing', () => {
-		const a = first();
-		drop({ kind: 'boxset', box: 0, slot: a.slot }, undefined);
-		expect(s().library.boxes[0].slots[a.slot]!.uid).toBe(a.set.uid);
-	});
 });
 
 describe('dragging a move', () => {
 	beforeEach(() => act(() => s().selectMember(open().members[0].uid)));
 	const moves = () => open().members[0].moves;
 
-	it('from the list onto a slot sets it', () => {
+	it('from the list onto a slot sets it, and from one slot onto another swaps them', () => {
+		drop({ kind: 'move', move: 'Thunderbolt' }, undefined);
+		expect(moves().filter(Boolean), 'released off the slots').toEqual([]);
 		drop({ kind: 'move', move: 'Thunderbolt', type: 'Electric' }, { kind: 'moveslot', slot: 2 });
 		expect(moves()[2]).toBe('Thunderbolt');
-	});
-
-	it('from one slot onto another swaps them', () => {
-		drop({ kind: 'move', move: 'Thunderbolt' }, { kind: 'moveslot', slot: 0 });
+		drop({ kind: 'move', move: 'Thunderbolt', slot: 2 }, { kind: 'moveslot', slot: 0 });
 		drop({ kind: 'move', move: 'Surf' }, { kind: 'moveslot', slot: 1 });
 		drop({ kind: 'move', move: 'Thunderbolt', slot: 0 }, { kind: 'moveslot', slot: 1 });
 		expect(moves().slice(0, 2)).toEqual(['Surf', 'Thunderbolt']);
 	});
 
-	it('off its slot and released anywhere else removes it', () => {
+	it('off its slot and released anywhere else removes it, and nothing lands without a member on the card', () => {
 		drop({ kind: 'move', move: 'Thunderbolt' }, { kind: 'moveslot', slot: 3 });
 		drop({ kind: 'move', move: 'Thunderbolt', slot: 3 }, undefined);
 		expect(moves()[3]).toBe('');
-	});
-
-	it('from the list released anywhere else does nothing', () => {
-		drop({ kind: 'move', move: 'Thunderbolt' }, undefined);
-		expect(moves().filter(Boolean)).toEqual([]);
-	});
-
-	it('does nothing without a member on the card', () => {
 		act(() => s().selectMember(null));
 		drop({ kind: 'move', move: 'Thunderbolt' }, { kind: 'moveslot', slot: 0 });
 		expect(moves().filter(Boolean)).toEqual([]);

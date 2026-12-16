@@ -4,7 +4,7 @@ import { exportSet } from '@/lib/showdown';
 import { fieldsFor, getSpecies } from '@/lib/dex';
 import { newSet, newTeam, type Library, type PokemonSet, type Team } from '@/lib/model';
 import { useStore } from '@/lib/store';
-import { clipboard, mockApi, seedLocalLibrary } from '../helpers/env';
+import { clipboard, fetchCalls, mockApi, seedLocalLibrary } from '../helpers/env';
 import { allButtons, button, byLabel, byName, click, flush, hasText, key, openDialog, queryButton, queryByLabel, queryByName, renderApp, type, waitFor } from '../helpers/render';
 import { buildStressLibrary, clone, type StressLibrary } from '../fixtures/library';
 
@@ -67,7 +67,7 @@ describe('the card for every member of every team', () => {
 		}
 	});
 
-	it('shows the stored value or a hint on each key row', async () => {
+	it('shows the stored value or a hint on each key row, opens the matching editor from every key row and move slot, and matchups from a clicked type', async () => {
 		const t = lib.teams[0];
 		const m = t.members[0];
 		await putOnCard(t, m);
@@ -76,11 +76,6 @@ describe('the card for every member of every team', () => {
 		expect(row('ability')).toContain(m.ability || 'Choose an ability');
 		expect(row('item')).toContain(m.item || 'No item');
 		expect(row('tera')).toContain(m.teraType || getSpecies(t, m.species)!.types[0]);
-	});
-
-	it('opens the matching editor from every key row and move slot', async () => {
-		const t = lib.teams[0];
-		await putOnCard(t, t.members[0]);
 		for (const k of keyRows()) {
 			await click(document.querySelector(`[data-key-row="${k}"]`)!);
 			expect(s().inspector).toBe(k);
@@ -89,24 +84,23 @@ describe('the card for every member of every team', () => {
 			await click(document.querySelector(`[data-move-slot="${i}"]`)!);
 			expect(s()).toMatchObject({ inspector: 'moves', activeMoveSlot: i });
 		}
-	});
-
-	it('opens matchups for a clicked type', async () => {
-		const t = lib.teams[0];
-		const m = t.members[0];
-		await putOnCard(t, m);
 		const type = getSpecies(t, m.species)!.types[0];
 		await click(button(type, byLabel(`${label(m)} set`)));
 		expect(s()).toMatchObject({ inspector: 'matchups', matchupType: type });
 	});
 
-	it('opens a type tab from a move cell badge and goes back to the tab it came from', async () => {
+	it('shows a move cell badge on the name line, ahead of the name, and it opens a type tab that goes back to the tab it came from', async () => {
 		const t = lib.teams.find((x) => x.mode === 'competitive' && x.members.some((y) => y.moves.some(Boolean)))!;
 		const m = t.members.find((x) => x.moves.some(Boolean))!;
 		await putOnCard(t, m);
 		const inspector = () => byLabel('Inspector');
 		await click(byLabel('Stats', inspector()));
 		const badge = document.querySelector<HTMLElement>('[data-move-slot] [data-type-badge]')!;
+		const slot = badge.closest<HTMLElement>('[data-move-slot]')!;
+		const nameLine = badge.parentElement!.parentElement!;
+		expect(badge.parentElement!.className).toContain('order-first');
+		expect(nameLine.textContent).toContain(m.moves[Number(slot.dataset.moveSlot)]);
+		expect(nameLine.nextElementSibling!.querySelector('[data-type-badge]')).toBeNull();
 		const type = badge.dataset.typeBadge!;
 		await click(badge);
 		// the badge opens its tab, not the move editor under it
@@ -122,18 +116,6 @@ describe('the card for every member of every team', () => {
 		expect(s()).toMatchObject({ inspector: 'moves', typeTab: null });
 	});
 
-	it('shows a move cell badge on the name line, ahead of the name', async () => {
-		const t = lib.teams.find((x) => x.mode === 'competitive' && x.members.some((y) => y.moves.some(Boolean)))!;
-		const m = t.members.find((x) => x.moves.some(Boolean))!;
-		await putOnCard(t, m);
-		const badge = document.querySelector<HTMLElement>('[data-move-slot] [data-type-badge]')!;
-		const slot = badge.closest<HTMLElement>('[data-move-slot]')!;
-		const nameLine = badge.parentElement!.parentElement!;
-		expect(badge.parentElement!.className).toContain('order-first');
-		expect(nameLine.textContent).toContain(m.moves[Number(slot.dataset.moveSlot)]);
-		expect(nameLine.nextElementSibling!.querySelector('[data-type-badge]')).toBeNull();
-	});
-
 	it('toggles shiny where the generation has it', async () => {
 		const t = lib.teams[0];
 		const m = t.members[0];
@@ -146,20 +128,17 @@ describe('the card for every member of every team', () => {
 		expect(queryByLabel('Shiny') ?? queryByLabel('Not shiny')).toBeNull();
 	});
 
-	it('copies the set as Showdown text, and reports a blocked clipboard', async () => {
-		const t = lib.teams[3];
-		await putOnCard(t, t.members[2]);
+	it('copies the set as Showdown text, reports a blocked clipboard, replaces the whole set from pasted text, and explains unreadable text', async () => {
+		const copied = lib.teams[3];
+		await putOnCard(copied, copied.members[2]);
 		await click(byLabel('Copy set as Showdown text'));
 		await flush();
-		expect(clipboard.text).toBe(exportSet(t.members[2]));
-		expect(lastToast()?.message).toBe(`${label(t.members[2])} copied as Showdown text`);
+		expect(clipboard.text).toBe(exportSet(copied.members[2]));
+		expect(lastToast()?.message).toBe(`${label(copied.members[2])} copied as Showdown text`);
 		clipboard.fail = true;
 		await click(byLabel('Copy set as Showdown text'));
 		await flush();
 		expect(lastToast()).toMatchObject({ kind: 'error', message: "Couldn't copy to the clipboard" });
-	});
-
-	it('replaces the whole set from pasted text, and explains unreadable text', async () => {
 		const t = lib.teams[0];
 		const m = t.members[1];
 		await putOnCard(t, m);
@@ -192,7 +171,12 @@ describe('the card for every member of every team', () => {
 		expect(s().selectedUid).toBe(t.members[1].uid);
 	});
 
-	it('keeps a member on the card through Escape and clicks on the empty desk', async () => {
+	it('shows every party member in its cell, the one on the card included, and keeps it on the card through Escape, clicks on the empty desk and a dialog closed with Escape', async () => {
+		const team = open();
+		const onCard = team.members.find((m) => m.uid === s().selectedUid);
+		expect(onCard, 'a member is on the card').toBeTruthy();
+		expect(document.querySelectorAll('[data-party-member]')).toHaveLength(team.members.length);
+		expect(document.querySelector(`[data-party-member][data-species="${onCard!.species}"]`)).toBeTruthy();
 		const t = lib.teams[0];
 		await putOnCard(t, t.members[0]);
 		await key(window, 'Escape');
@@ -200,19 +184,6 @@ describe('the card for every member of every team', () => {
 		const desk = byLabel(`${label(t.members[0])} set`).parentElement!.parentElement!;
 		await click(desk);
 		expect(s().selectedUid).toBe(t.members[0].uid);
-	});
-
-	it('shows every party member in its cell, the one on the card included', () => {
-		const team = open();
-		const onCard = team.members.find((m) => m.uid === s().selectedUid);
-		expect(onCard, 'a member is on the card').toBeTruthy();
-		expect(document.querySelectorAll('[data-party-member]')).toHaveLength(team.members.length);
-		expect(document.querySelector(`[data-party-member][data-species="${onCard!.species}"]`)).toBeTruthy();
-	});
-
-	it('lets Escape close a dialog without closing the card', async () => {
-		const t = lib.teams[0];
-		await putOnCard(t, t.members[0]);
 		await click(byLabel('Paste a Showdown set'));
 		const dialog = openDialog()!;
 		// Escape: the browser closes the dialog and fires `close`; the window sees the key too.
@@ -255,7 +226,9 @@ describe('evolution and details', () => {
 	const evo = newTeam({ name: 'Evolutions', format: 'gen9ou', members: [newSet('Charmander', { ability: 'Blaze', moves: ['Ember'] }), newSet('Eevee', { ability: 'Run Away' })] });
 	beforeEach(() => start([evo]));
 
-	it('lists the whole line and switches species on click, keeping the set', async () => {
+	it('lists the whole line and branching evolutions, and switches species on click, keeping the set', async () => {
+		await putOnCard(evo, evo.members[1]);
+		for (const e of ['Vaporeon', 'Jolteon', 'Flareon', 'Espeon', 'Umbreon', 'Leafeon', 'Glaceon', 'Sylveon']) expect(queryButton(e), e).toBeTruthy();
 		await putOnCard(evo, evo.members[0]);
 		const stages = allButtons(/^(Charmander|Charmeleon|Charizard)$/).map((b) => b.textContent);
 		expect(stages).toEqual(['Charmander', 'Charmeleon', 'Charizard']);
@@ -264,10 +237,6 @@ describe('evolution and details', () => {
 		expect(member()).toMatchObject({ species: 'Charizard', ability: 'Blaze', moves: ['Ember'], uid: evo.members[0].uid });
 	});
 
-	it('lists branching evolutions', async () => {
-		await putOnCard(evo, evo.members[1]);
-		for (const e of ['Vaporeon', 'Jolteon', 'Flareon', 'Espeon', 'Umbreon', 'Leafeon', 'Glaceon', 'Sylveon']) expect(queryButton(e), e).toBeTruthy();
-	});
 
 	it('leaves Details to the side panel, for competitive teams only', async () => {
 		await putOnCard(evo, evo.members[0]);
@@ -284,9 +253,10 @@ describe('Smogon sets on the card', () => {
 	const solo = newTeam({ name: 'Smogon', format: 'gen9ou', members: [newSet('Garchomp', { ability: 'Rough Skin' })] });
 	beforeEach(() => start([solo]));
 
-	it('lists even a single set in the modal and applies it on click', async () => {
+	it('lists the support moves the species can learn, and lists even a single Smogon set in the modal and applies it on click', async () => {
 		mockApi({ '/api/sets': () => ({ sets: { 'Stealth Rock': { item: 'Rocky Helmet', nature: 'Jolly', moves: ['Stealth Rock', ['Earthquake', 'Spikes']], evs: { hp: 252, spe: 252 }, teratypes: ['Steel', 'Fairy'] } } }) });
 		await putOnCard(solo, solo.members[0]);
+		await waitFor(() => expect(hasText('Hazards', byLabel('Garchomp set'))).toBe(true));
 		await click(button('Load Smogon Set'));
 		await flush();
 		await click(button(/^Stealth Rock/, openDialog()!));
@@ -306,7 +276,7 @@ describe('Smogon sets on the card', () => {
 		expect(openDialog()).toBeNull();
 	});
 
-	it('explains when there is no set or the request fails', async () => {
+	it('explains when there is no set or the request fails, and asks casual teams for their generation’s OU sets', async () => {
 		await putOnCard(solo, solo.members[0]);
 		await click(button('Load Smogon Set'));
 		await flush();
@@ -315,19 +285,11 @@ describe('Smogon sets on the card', () => {
 		await click(button('Load Smogon Set'));
 		await flush();
 		expect(lastToast()?.message).toBe("Couldn't load Smogon sets");
-	});
-
-	it('asks casual teams for their generation’s OU sets', async () => {
 		const casual = lib.teams.find((t) => t.mode === 'casual')!;
 		await putOnCard(casual, casual.members[0]);
 		await click(button('Load Smogon Set'));
 		await flush();
-		const call = (await import('../helpers/env')).fetchCalls.find((c) => c.url.includes('/api/sets'))!;
+		const call = fetchCalls.findLast((c) => c.url.includes('/api/sets'))!;
 		expect(new URL(call.url).searchParams.get('format')).toBe(`gen${casual.gen}ou`);
-	});
-
-	it('lists the support moves the species can learn', async () => {
-		await putOnCard(solo, solo.members[0]);
-		await waitFor(() => expect(hasText('Hazards', byLabel('Garchomp set'))).toBe(true));
 	});
 });

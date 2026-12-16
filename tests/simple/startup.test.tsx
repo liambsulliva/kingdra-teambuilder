@@ -9,17 +9,14 @@ import { auth, seedLocalLibrary } from '../helpers/env';
 import { flush } from '../helpers/render';
 
 describe('startup', () => {
-	it('server-renders the app frame, not an empty page', () => {
+	it('server-renders the app frame, hydrates it without a mismatch and shows a guest library while Clerk is still loading', async () => {
+		seedLocalLibrary({ ...emptyLibrary(), teams: [newTeam({ name: 'Before Clerk', members: [newSet('Kingdra')] })] });
+		auth.isLoaded = false;
 		const html = renderToString(<App />);
 		expect(html).toContain('Kingdra');
 		expect(html).toContain('aria-busy="true"');
-	});
-
-	it('hydrates the frame without a mismatch and shows a guest library while Clerk is still loading', async () => {
-		seedLocalLibrary({ ...emptyLibrary(), teams: [newTeam({ name: 'Before Clerk', members: [newSet('Kingdra')] })] });
-		auth.isLoaded = false;
 		const container = document.createElement('div');
-		container.innerHTML = renderToString(<App />);
+		container.innerHTML = html;
 		document.body.appendChild(container);
 		const errors: unknown[] = [];
 		const root = await act(async () => hydrateRoot(container, <App />, { onRecoverableError: (e) => errors.push(e) }));

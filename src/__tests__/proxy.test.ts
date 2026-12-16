@@ -30,11 +30,8 @@ afterEach(() => {
 describe('Clerk Frontend API proxy', () => {
 	// clerk-js sends sign-in and session calls to /__clerk on *.vercel.app. If the matcher
 	// drops that path, Next answers 404 before the middleware runs.
-	it('is matched by the middleware', () => {
+	it('is matched by the middleware and forwards /__clerk calls for a live instance', async () => {
 		expect(config.matcher).toContain('/__clerk(.*)');
-	});
-
-	it('forwards /__clerk calls for a live instance', async () => {
 		const upstream = vi.fn<Upstream>(async () => new Response('{"ok":true}', { headers: { 'content-type': 'application/json' } }));
 		vi.stubGlobal('fetch', upstream);
 
@@ -61,33 +58,34 @@ describe('Clerk Frontend API proxy', () => {
 
 describe('signed-out requests to the share API', () => {
 	// Guests create links, so Clerk must hand the request on to the route: no handshake redirect, no 401.
-	it.each([
-		['live keys', 'pk_live_Y2xlcmsuZXhhbXBsZS5jb20k', 'sk_live_fake'],
-		['development keys', 'pk_test_Y2xlcmsuZXhhbXBsZS5jb20k', 'sk_test_fake'],
-	])('reach the route with %s', async (_name, publishableKey, secretKey) => {
-		vi.resetModules();
-		vi.stubEnv('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', publishableKey);
-		vi.stubEnv('CLERK_SECRET_KEY', secretKey);
-		const { default: guestProxy } = await import('@/proxy');
-		const upstream = vi.fn<Upstream>(async () => new Response('{}'));
-		vi.stubGlobal('fetch', upstream);
-
-		const res = await run(guestProxy, 'https://kingdra.vercel.app/api/shares', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: '{"team":{}}',
-		});
-
-		expect(res?.status).toBe(200);
-		// Clerk passes a request on by rewriting it to its own address with the auth state attached.
-		expect(res?.headers.get('x-middleware-rewrite')).toBe('https://kingdra.vercel.app/api/shares');
-		expect(res?.headers.get('x-clerk-auth-status')).toBe('signed-out');
-		expect(res?.headers.get('location')).toBeNull();
-		expect(upstream).not.toHaveBeenCalled();
-	});
-
-	it('are matched by the proxy, and share pages are not', () => {
+	it('are matched by the proxy, share pages are not, and they reach the route with live and development keys', async () => {
 		expect(config.matcher.some((m) => new RegExp(`^${m}$`).test('/api/shares'))).toBe(true);
 		expect(config.matcher.some((m) => new RegExp(`^${m}$`).test('/t/abcDEF1234'))).toBe(false);
+
+		const cases = [
+			['live keys', 'pk_live_Y2xlcmsuZXhhbXBsZS5jb20k', 'sk_live_fake'],
+			['development keys', 'pk_test_Y2xlcmsuZXhhbXBsZS5jb20k', 'sk_test_fake'],
+		];
+		for (const [name, publishableKey, secretKey] of cases) {
+			vi.resetModules();
+			vi.stubEnv('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', publishableKey);
+			vi.stubEnv('CLERK_SECRET_KEY', secretKey);
+			const { default: guestProxy } = await import('@/proxy');
+			const upstream = vi.fn<Upstream>(async () => new Response('{}'));
+			vi.stubGlobal('fetch', upstream);
+
+			const res = await run(guestProxy, 'https://kingdra.vercel.app/api/shares', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: '{"team":{}}',
+			});
+
+			expect(res?.status, name).toBe(200);
+			// Clerk passes a request on by rewriting it to its own address with the auth state attached.
+			expect(res?.headers.get('x-middleware-rewrite'), name).toBe('https://kingdra.vercel.app/api/shares');
+			expect(res?.headers.get('x-clerk-auth-status'), name).toBe('signed-out');
+			expect(res?.headers.get('location'), name).toBeNull();
+			expect(upstream, name).not.toHaveBeenCalled();
+		}
 	});
 });

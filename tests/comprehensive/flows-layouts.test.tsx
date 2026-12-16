@@ -1,10 +1,10 @@
 import { act } from 'react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { formatLabel } from '@/lib/dex';
-import { newSet, newTeam, type Library, type Team } from '@/lib/model';
+import { newSet, newTeam, type Library } from '@/lib/model';
 import { useStore } from '@/lib/store';
 import { seedLocalLibrary, setViewport } from '../helpers/env';
-import { allByName, button, byLabel, byName, click, flush, hasText, key, queryButton, queryByLabel, queryByName, renderApp, type, waitFor } from '../helpers/render';
+import { allByName, button, byLabel, byName, click, flush, hasText, queryButton, queryByLabel, queryByName, renderApp, type, waitFor } from '../helpers/render';
 import { buildStressLibrary, clone, type StressLibrary } from '../fixtures/library';
 
 const s = () => useStore.getState();
@@ -38,18 +38,20 @@ const tapMember = async (index: number) => {
 describe('phone layout', () => {
 	beforeEach(() => start({ mobile: true }));
 
-	it('opens on the party with the open team’s summary, and the header controls', () => {
+	it('opens on the party with the open team’s summary and the header controls, switches tabs, and jumps to Teams and back when a team is opened', async () => {
 		expect(current()).toBe('Party');
 		expect(hasText(`${formatLabel(roomy)} - 2/6`)).toBe(true);
 		expect(byLabel('Theme: System')).toBeTruthy();
 		expect(byLabel('Card sprites')).toBeTruthy();
 		expect(byLabel('Sign in to sync your teams')).toBeTruthy();
-	});
-
-	it('jumps to Teams from the team summary, and back to Party when a team is opened', async () => {
+		for (const tab of ['Teams', 'Browse', 'Party']) {
+			await click(navTab(tab));
+			expect(current()).toBe(tab);
+		}
 		await click(button(new RegExp(`^${roomy.name}`)));
 		expect(current()).toBe('Teams');
 		expect(allByName(/^Open /)).toHaveLength(lib.teams.length - 1);
+		for (const t of lib.teams.slice(1)) expect(queryByName(`Open ${t.name}`), t.name).toBeTruthy();
 		const next = lib.teams[5];
 		await click(byName(`Open ${next.name}`));
 		await flush();
@@ -57,27 +59,18 @@ describe('phone layout', () => {
 		expect(current()).toBe('Party');
 	});
 
-	it('switches between all three tabs', async () => {
-		for (const tab of ['Teams', 'Browse', 'Party']) {
-			await click(navTab(tab));
-			expect(current()).toBe(tab);
-		}
-	});
-
-	it('browses suggestions with search and tiers, and adds one with a tap', async () => {
+	it('browses suggestions with search and tiers, adds one with a tap, and takes a Pokémon out of the Box with a tap', async () => {
 		await click(navTab('Browse'));
 		expect(allByName(/^Add .+ to the team$/).length).toBeGreaterThan(10);
 		expect(allByName(/^Add .+ to the team$/).length).toBeLessThanOrEqual(80);
 		await click(button('UU'));
 		expect(s().carouselTab).toBe('UU');
-		type(document.querySelector<HTMLInputElement>('input[type="search"]')!, 'Snorlax');
+		const field = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+		type(field, 'Snorlax');
 		await flush();
 		await click(byName('Add Snorlax'));
 		expect(open().members.at(-1)!.species).toBe('Snorlax');
-	});
-
-	it('takes a Pokémon out of the Box with a tap', async () => {
-		await click(navTab('Browse'));
+		type(field, '');
 		await click(button('Box'));
 		const slot = lib.boxes[0].slots.findIndex(Boolean);
 		const stored = lib.boxes[0].slots[slot]!;
@@ -135,25 +128,25 @@ describe('phone layout', () => {
 		expect(open().members).toHaveLength(0);
 	});
 
-	it('keeps a member on the card when Escape is pressed on the party tab', async () => {
-		await tapMember(1);
-		await key(window, 'Escape');
-		expect(s().selectedUid).toBe(open().members[1].uid);
-	});
 });
 
 describe('tablet layout: the workspace merges into the right panel', () => {
 	beforeEach(() => start({ merged: true }));
 	const strip = () => [...byLabel('Inspector').querySelectorAll(':scope > div:first-child button')].map((b) => b.getAttribute('aria-label'));
 
-	it('rests on the party and card tab', () => {
+	it('rests on the party and card tab with no Compare tab, and goes back to the team view when widened to desktop', async () => {
 		expect(s().inspector).toBe('card');
 		expect(strip()[0]).toBe('Party and card');
+		expect(strip()).not.toContain('Compare');
 		expect(document.querySelector('[data-party]')).toBeTruthy();
 		expect(byLabel('Suggestions')).toBeTruthy();
+		act(() => setViewport({ merged: false }));
+		await flush();
+		expect(s()).toMatchObject({ merged: false, inspector: 'team' });
+		expect(queryByLabel('Party and card')).toBeNull();
 	});
 
-	it('keeps the card in view when a member is picked, and opens editors as tabs', async () => {
+	it('keeps the card in view when a member is picked, opens editors as tabs, and returns to the card once a move is picked', async () => {
 		await tapMember(1);
 		expect(s().inspector).toBe('card');
 		expect(byLabel('Garchomp set')).toBeTruthy();
@@ -162,10 +155,6 @@ describe('tablet layout: the workspace merges into the right panel', () => {
 		expect(queryByLabel('Garchomp set')).toBeNull();
 		await click(byLabel('Party and card'));
 		expect(byLabel('Garchomp set')).toBeTruthy();
-	});
-
-	it('returns to the card once a move is picked', async () => {
-		await tapMember(1);
 		await click(document.querySelector('[data-move-slot="0"]')!);
 		expect(s().inspector).toBe('moves');
 		await waitFor(() => expect(queryButton(/^GroundEarthquake/)).toBeTruthy());
@@ -174,32 +163,16 @@ describe('tablet layout: the workspace merges into the right panel', () => {
 		expect(s().inspector).toBe('card');
 	});
 
-	it('offers drop targets on the card only while the card tab is open', async () => {
+	it('offers drop targets on the card only while the card tab is open, and brings the card back when a suggestion is added from another tab', async () => {
 		expect(document.querySelector('[data-party]')).toBeTruthy();
 		expect(document.querySelector('[data-move-slot]')).toBeTruthy();
 		await click(document.querySelector('[data-key-row="ability"]')!);
+		expect(s().inspector).toBe('ability');
 		expect(document.querySelector('[data-party]')).toBeNull();
 		expect(document.querySelector('[data-move-slot]')).toBeNull();
-	});
-
-	it('brings the card back when a suggestion is added from another tab', async () => {
-		await click(document.querySelector('[data-key-row="ability"]')!);
-		expect(s().inspector).toBe('ability');
 		await click(allByName(/^Add .+ to the team$/)[0]);
 		expect(open().members).toHaveLength(3);
 		expect(s().inspector).toBe('card');
-	});
-
-	it('offers no Compare tab, whatever is dragged or dropped', () => {
-		expect(strip()).not.toContain('Compare');
-		expect(strip()[0]).toBe('Party and card');
-	});
-
-	it('goes back to the team view when widened to desktop', async () => {
-		act(() => setViewport({ merged: false }));
-		await flush();
-		expect(s()).toMatchObject({ merged: false, inspector: 'team' });
-		expect(queryByLabel('Party and card')).toBeNull();
 	});
 });
 
@@ -214,9 +187,4 @@ describe('switching layouts keeps the library', () => {
 		expect(byLabel('Garchomp set')).toBeTruthy();
 	});
 
-	it('renders every team on the phone Teams tab', async () => {
-		await start({ mobile: true });
-		await click(navTab('Teams'));
-		for (const t of lib.teams.slice(1) as Team[]) expect(queryByName(`Open ${t.name}`), t.name).toBeTruthy();
-	});
 });

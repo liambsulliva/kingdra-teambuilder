@@ -10,13 +10,11 @@ const startAt = (path: string) => {
 describe('the page a provider sign-in returns to', () => {
 	afterEach(() => window.history.replaceState(null, '', '/'));
 
-	it('is the shared team it started on, refused or not', () => {
+	it('is the shared team it started on, refused or not, and the app from anywhere else', () => {
 		startAt('/t/abcDEF1234');
 		expect(returnPage()).toBe('/t/abcDEF1234');
 		expect(refusedUrl()).toBe('/t/abcDEF1234?sign-in=refused');
-	});
 
-	it('is the app from anywhere else', () => {
 		startAt('/');
 		expect(returnPage()).toBe('/');
 		startAt('/sso-callback');

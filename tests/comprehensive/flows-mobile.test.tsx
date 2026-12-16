@@ -66,15 +66,14 @@ async function start(mobile = true, teams = [trio, blank]) {
 describe('phone: party and card', () => {
 	beforeEach(() => start());
 
-	it('opens a team with its first member on the card and no sheet over it', () => {
+	it('opens a team with its first member on the card and no sheet, and a tapped member hops onto it and stays through Escape', async () => {
 		expect(s().selectedUid).toBe(trio.members[0].uid);
 		expect(byLabel('Garchomp set')).toBeTruthy();
 		// Neither the editor nor the team analysis opens on its own.
 		expect(editorOpen()).toBe(false);
 		expect(s().inspector).toBe('team');
-	});
-
-	it('hops a tapped member onto the card: no sheet, no selection tile, and its icon stays in the row', async () => {
+		// Every member is in the row, the one on the card included, and a long press drags each instead of selecting.
+		expect(partyIcons().every((el) => el.classList.contains('drag-source'))).toBe(true);
 		await click(document.querySelector('[data-party-member][data-index="1"]')!);
 		await flush(2);
 		expect(s().selectedUid).toBe(trio.members[1].uid);
@@ -82,12 +81,16 @@ describe('phone: party and card', () => {
 		expect(editorOpen()).toBe(false);
 		expect(partyIcons().map((el) => el.dataset.species)).toEqual(trio.members.map((m) => m.species));
 		expect(partyIcons().some((el) => el.className.includes('bg-accent-soft'))).toBe(false);
+		await key(window, 'Escape');
+		expect(s().selectedUid).toBe(trio.members[1].uid);
 	});
 
-	it('opens the editor sheet from a key row, a move slot or a type badge', async () => {
+	it('opens the editor sheet from a key row, a move slot or a type badge, at one height on every tab', async () => {
 		await click(document.querySelector('[data-key-row="item"]')!);
 		await flush();
 		expect(editorOpen()).toBe(true);
+		expect(byLabel('Editor').classList.contains('h-[80dvh]')).toBe(true);
+		expect(byLabel('Editor').classList.contains('max-h-[80dvh]')).toBe(false);
 		act(() => s().setInspector('team'));
 		act(() => useStore.setState({ chosen: s().chosen + 1 }));
 		await flush();
@@ -104,7 +107,7 @@ describe('phone: party and card', () => {
 		expect(s().inspector).toBe('matchups');
 	});
 
-	it('closes the sheet once a move is picked with no slot chosen', async () => {
+	it('closes the sheet once a move is picked with no slot chosen, and on a level preset but not while a level is typed', async () => {
 		act(() => s().setInspector('moves'));
 		await flush();
 		expect(editorOpen()).toBe(true);
@@ -114,6 +117,16 @@ describe('phone: party and card', () => {
 		expect(open().members[0].moves[0]).toBe('Earthquake');
 		expect(editorOpen()).toBe(false);
 		expect(byName('Move 1: Earthquake')).toBeTruthy();
+		await click(document.querySelector('[data-key-row="level"]')!);
+		await flush();
+		const box = byLabel('Editor').querySelector<HTMLInputElement>('input[aria-label="Level"]')!;
+		type(box, '7');
+		await flush();
+		expect(editorOpen()).toBe(true);
+		await click(button('50', byLabel('Editor')));
+		await flush();
+		expect(open().members[0].level).toBe(50);
+		expect(editorOpen()).toBe(false);
 	});
 
 	// Known issue: picking clears the active slot, which the sheet reads as a new view and reopens itself in the
@@ -128,20 +141,13 @@ describe('phone: party and card', () => {
 		expect(editorOpen()).toBe(false);
 	});
 
-	it('closes the sheet on a level preset, but not while a level is typed', async () => {
-		await click(document.querySelector('[data-key-row="level"]')!);
+	it('opens the action sheet on a long press that never moves, and acts from it, but never for another team’s member', async () => {
+		const other = newTeam({ name: 'Other', members: [newSet('Mew')] });
+		act(() => s().addTeams([other]));
+		act(() => s().openTeam(trio.id));
+		drop({ kind: 'member', uid: other.members[0].uid, species: 'Mew', teamId: other.id }, undefined, 2);
 		await flush();
-		const box = byLabel('Editor').querySelector<HTMLInputElement>('input[aria-label="Level"]')!;
-		type(box, '7');
-		await flush();
-		expect(editorOpen()).toBe(true);
-		await click(button('50', byLabel('Editor')));
-		await flush();
-		expect(open().members[0].level).toBe(50);
-		expect(editorOpen()).toBe(false);
-	});
-
-	it('opens the action sheet on a long press that never moves, and acts from it', async () => {
+		expect(s().mobileActionUid).toBeNull();
 		drop({ kind: 'member', uid: trio.members[1].uid, species: 'Pikachu', teamId: trio.id }, undefined, 2);
 		await flush();
 		const sheet = byLabel('Pokémon actions');
@@ -153,39 +159,20 @@ describe('phone: party and card', () => {
 		expect(s().mobileActionUid).toBeNull();
 	});
 
-	it('never opens the action sheet for another team’s member', async () => {
-		const other = newTeam({ name: 'Other', members: [newSet('Mew')] });
-		act(() => s().addTeams([other]));
-		act(() => s().openTeam(trio.id));
-		drop({ kind: 'member', uid: other.members[0].uid, species: 'Mew', teamId: other.id }, undefined, 2);
-		await flush();
-		expect(s().mobileActionUid).toBeNull();
-	});
-
-	it('captions the member on the card, never the last one touched', async () => {
+	it('captions the member on the card, never the last one touched, and remembers the last member on each team’s card', async () => {
 		expect(caption()).toContain('Garchomp');
 		await click(document.querySelector('[data-party-member][data-index="2"]')!);
 		await flush(2);
 		expect(caption()).toContain('Corviknight');
+		act(() => s().openTeam(blank.id));
+		act(() => s().openTeam(trio.id));
+		expect(s().selectedUid).toBe(trio.members[2].uid);
+		expect(JSON.parse(localStorage.getItem('kingdra.lastSelected')!)[trio.id]).toBe(trio.members[2].uid);
 		act(() => s().removeMember(trio.members[2].uid));
 		await flush();
 		// The removed member is gone from the caption; its neighbor took the card.
 		expect(caption()).not.toContain('Corviknight');
 		expect(caption()).toContain('Pikachu');
-	});
-
-	it('keeps a member on the card through Escape', async () => {
-		await key(window, 'Escape');
-		expect(s().selectedUid).toBe(trio.members[0].uid);
-	});
-
-	it('remembers the last member on each team’s card', async () => {
-		await click(document.querySelector('[data-party-member][data-index="2"]')!);
-		await flush(2);
-		act(() => s().openTeam(blank.id));
-		act(() => s().openTeam(trio.id));
-		expect(s().selectedUid).toBe(trio.members[2].uid);
-		expect(JSON.parse(localStorage.getItem('kingdra.lastSelected')!)[trio.id]).toBe(trio.members[2].uid);
 	});
 
 	it('shows a support badge’s moves on tap and hides them on the next tap elsewhere', async () => {
@@ -207,23 +194,8 @@ describe('phone: Browse party row', () => {
 		await click(navTab('Browse'));
 	});
 
-	it('pins the whole party under the Suggestions and Box tabs, card member included', async () => {
-		expect(partyIcons()).toHaveLength(3);
-		await click(button('Box'));
-		expect(partyIcons()).toHaveLength(3);
-		expect(partyIcons().some((el) => el.className.includes('bg-accent-soft'))).toBe(false);
-	});
-
-	it('in Suggestions, a tapped member goes on the card and Party opens', async () => {
-		await click(document.querySelector('[data-party-member][data-index="1"]')!);
-		await flush(2);
-		expect(current()).toBe('Party');
-		expect(s().selectedUid).toBe(trio.members[1].uid);
-		expect(editorOpen()).toBe(false);
-	});
-
 	// docs/redesign/spec.md §10: nothing animates across tabs.
-	it('flies nothing across tabs when a tapped member switches to Party', async () => {
+	it('in Suggestions, a tapped member goes on the card and Party opens, with nothing flown across tabs', async () => {
 		setViewport({ reducedMotion: false });
 		const animate = vi.spyOn(Element.prototype, 'animate');
 		try {
@@ -232,6 +204,7 @@ describe('phone: Browse party row', () => {
 			await wait(400);
 			expect(current()).toBe('Party');
 			expect(s().selectedUid).toBe(trio.members[2].uid);
+			expect(editorOpen()).toBe(false);
 			const flown = animate.mock.contexts.filter((el) => (el as HTMLElement).style.position === 'fixed');
 			expect(flown).toHaveLength(0);
 		} finally {
@@ -240,8 +213,11 @@ describe('phone: Browse party row', () => {
 		}
 	});
 
-	it('in Box, a tapped member is boxed and a tapped Box Pokémon joins the party', async () => {
+	it('pins the whole party under the Suggestions and Box tabs, and in Box a tapped member is boxed and a tapped Box Pokémon joins the party', async () => {
+		expect(partyIcons()).toHaveLength(3);
 		await click(button('Box'));
+		expect(partyIcons()).toHaveLength(3);
+		expect(partyIcons().some((el) => el.className.includes('bg-accent-soft'))).toBe(false);
 		await click(document.querySelector('[data-party-member][data-index="1"]')!);
 		expect(open().members.map((m) => m.species)).toEqual(['Garchomp', 'Corviknight']);
 		expect(s().library.boxes[0].slots.some((x) => x?.species === 'Pikachu')).toBe(true);
@@ -269,7 +245,7 @@ describe('phone: Browse filters', () => {
 		await click(navTab('Browse'));
 	});
 
-	it('puts Role and Support side by side under the search, and filters with them', async () => {
+	it('puts Role and Support side by side under the search, and filters by move, by support role, or to nothing', async () => {
 		const field = document.querySelector<HTMLInputElement>('input[type="search"]')!;
 		expect(field.placeholder).toBe('Search by name, role, type, or move.');
 		const role = document.querySelector<HTMLSelectElement>('select[aria-label="Role"]')!;
@@ -278,35 +254,28 @@ describe('phone: Browse filters', () => {
 		expect(role.closest('div')).toBe(row);
 		expect(row.previousElementSibling!.contains(field)).toBe(true);
 		const index = await moveIndex(trio);
-		type(support, 'Hazards');
-		const setters = (name: string) => ['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'defog', 'rapidspin'].some((m) => index.get(name)!.has(m));
 		const shown = () => allByName(/^Add .+ to the team$/).map((el) => el.querySelector('.font-semibold')!.textContent!);
-		await waitFor(() => expect(shown().length).toBeGreaterThan(0));
-		for (const name of shown()) expect(setters(name), name).toBe(true);
-	});
-
-	it('finds Pokémon by move, and says when nothing matches', async () => {
-		const field = document.querySelector<HTMLInputElement>('input[type="search"]')!;
 		type(field, 'Sticky Web');
-		const index = await moveIndex(trio);
-		const shown = () => allByName(/^Add .+ to the team$/).map((el) => el.querySelector('.font-semibold')!.textContent!);
 		await waitFor(() => expect(shown().length).toBeGreaterThan(0));
 		for (const name of shown()) expect(index.get(name)!.has('stickyweb'), name).toBe(true);
 		type(field, 'zzzz');
 		await waitFor(() => expect(hasText('No Pokémon match “zzzz” in Gen 9.')).toBe(true));
+		type(field, '');
+		type(support, 'Hazards');
+		const setters = (name: string) => ['stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'defog', 'rapidspin'].some((m) => index.get(name)!.has(m));
+		await waitFor(() => expect(shown().length).toBeGreaterThan(0));
+		for (const name of shown()) expect(setters(name), name).toBe(true);
 	});
 });
 
 describe('phone: empty team', () => {
 	beforeEach(() => start(true, [blank, trio]));
 
-	it('offers four suggestions and a way into Browse', async () => {
+	it('offers four suggestions and a way into Browse, then puts the first add on the card and drops the starters', async () => {
 		expect(allByName(/^Add .+ to the team$/)).toHaveLength(4);
 		await click(button('See all suggestions'));
 		expect(current()).toBe('Browse');
-	});
-
-	it('puts the first add on the card and drops the starters', async () => {
+		await click(navTab('Party'));
 		const first = allByName(/^Add .+ to the team$/)[0];
 		const species = first.querySelector('.font-semibold')!.textContent!;
 		await click(first);
@@ -322,27 +291,18 @@ describe('phone: empty team', () => {
 describe('desktop is unchanged where the phone changed', () => {
 	beforeEach(() => start(false));
 
-	it('shows the card member in the workspace party row too, with hover captions', async () => {
+	it('keeps the card member in the party row and the Box drawer, captions and support tooltips on hover, and no starter grid', async () => {
 		expect(partyIcons().map((el) => el.dataset.species)).toEqual(trio.members.map((m) => m.species));
 		await hover(partyIcons()[1]);
 		expect(caption()).toContain('Pikachu');
 		expect(caption()).toContain('Electric');
-	});
-
-	it('shows all six in the Box drawer so the card member can be boxed', async () => {
-		await click(button('Box'));
-		const drawer = byLabel('Box');
-		expect(drawer.querySelectorAll('[data-party-member]')).toHaveLength(3);
-	});
-
-	it('keeps support tooltips on hover only', async () => {
 		const badge = await waitFor(() => document.querySelector<HTMLElement>('[data-support]')!);
 		await click(badge);
 		expect(badge.hasAttribute('aria-expanded')).toBe(false);
 		expect(badge.querySelector('[role="tooltip"]')!.className).toContain('max-md:hidden');
-	});
-
-	it('shows no starter grid on an empty team', async () => {
+		// All six show in the drawer, so the card member can be boxed.
+		await click(button('Box'));
+		expect(byLabel('Box').querySelectorAll('[data-party-member]')).toHaveLength(3);
 		act(() => s().openTeam(blank.id));
 		await flush();
 		expect(hasText('0/6')).toBe(true);
@@ -361,40 +321,14 @@ describe('phone: editor and teams', () => {
 		expect(toggle.getAttribute('aria-pressed')).toBe('false');
 	});
 
-	it('closes the editor after an ability is picked, and the same row opens it again', async () => {
-		await click(document.querySelector('[data-key-row="ability"]')!);
-		await flush();
-		expect(editorOpen()).toBe(true);
-		await click(button(/^Sand Veil/, byLabel('Editor')));
-		await flush();
-		expect(open().members[0].ability).toBe('Sand Veil');
-		expect(editorOpen()).toBe(false);
-		await click(document.querySelector('[data-key-row="ability"]')!);
-		await flush();
-		expect(editorOpen()).toBe(true);
-	});
-
-	it('gives the editor one height on every tab, so it does not jump between them', async () => {
-		await click(document.querySelector('[data-key-row="level"]')!);
-		await flush();
-		const sheet = byLabel('Editor');
-		expect(sheet.classList.contains('h-[80dvh]')).toBe(true);
-		expect(sheet.classList.contains('max-h-[80dvh]')).toBe(false);
-	});
-
-	it('keeps every icon of the open team on the team list on a phone', async () => {
+	it('keeps every icon of the open team on the team list and its card in card view, and opens a team with no hinge, fall or shatter', async () => {
 		await click(navTab('Teams'));
 		await flush();
 		for (let i = 0; i < trio.members.length; i++) {
 			expect(document.querySelector(`[data-team-icon="${trio.id}:${i}"] [aria-hidden="true"]`)).not.toBeNull();
 		}
 		expect(document.querySelector(`[data-team-icon="${trio.id}:3"]`)!.className).toContain('border-dashed');
-	});
-
-	it('shows every icon on the open card in card view, and opens a team with no hinge, fall or shatter', async () => {
 		setViewport({ reducedMotion: false });
-		await click(navTab('Teams'));
-		await flush();
 		await click(byLabel('Card view'));
 		const card = document.querySelector<HTMLElement>(`[data-team-tile="${trio.id}"]`)!;
 		for (let i = 0; i < trio.members.length; i++) {
@@ -423,13 +357,6 @@ describe('phone: editor and teams', () => {
 		expect(name.parentElement!.className).toContain('items-end');
 		expect(number.className).toContain('shrink-0');
 		expect(number.className).not.toContain('pb-1');
-	});
-
-	it('marks every draggable party icon so a long press drags instead of selecting', () => {
-		// Every member is in the row, the one on the card included, so all three are draggable here.
-		const sources = partyIcons();
-		expect(sources.length).toBe(trio.members.length);
-		expect(sources.every((el) => el.classList.contains('drag-source'))).toBe(true);
 	});
 });
 

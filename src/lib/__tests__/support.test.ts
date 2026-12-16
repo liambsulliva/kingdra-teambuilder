@@ -7,21 +7,13 @@ const group = (groups: { name: string; moves: string[] }[], name: string) =>
 	groups.find((g) => g.name === name)?.moves ?? [];
 
 describe('support moves', () => {
-	it('lists the hazards a species can set, by category', async () => {
-		const groups = await supportFor(team, 'Garchomp', 100);
-		expect(group(groups, 'Hazards')).toEqual(
+	it('lists the support moves a species can learn by category, and drops empty categories', async () => {
+		expect(group(await supportFor(team, 'Garchomp', 100), 'Hazards')).toEqual(
 			expect.arrayContaining(['Stealth Rock', 'Spikes'])
 		);
-	});
-
-	it('lists the status moves a species can learn', async () => {
 		const groups = await supportFor(team, 'Pikachu', 100);
 		expect(group(groups, 'Status')).toContain('Thunder Wave');
 		expect(group(groups, 'Momentum')).toContain('Volt Switch');
-	});
-
-	it('drops empty categories', async () => {
-		const groups = await supportFor(team, 'Pikachu', 100);
 		expect(groups.find((g) => g.name === 'Hazards')).toBeUndefined();
 		expect(groups.every((g) => g.moves.length > 0)).toBe(true);
 	});

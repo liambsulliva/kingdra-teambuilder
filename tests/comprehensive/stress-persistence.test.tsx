@@ -3,7 +3,7 @@ import { act } from 'react';
 import { deleteCloudLibrary, usePersistence } from '@/lib/hooks';
 import { emptyLibrary, newSet, newTeam, normalizeLibrary, type Library } from '@/lib/model';
 import { useStore } from '@/lib/store';
-import { auth, fetchCalls, mockApi, seedLocalLibrary, setViewport } from '../helpers/env';
+import { auth, fetchCalls, mockApi, seedLocalLibrary, setAuth, setViewport, type Handler } from '../helpers/env';
 import { flush, hasText, render, renderApp, wait, waitFor } from '../helpers/render';
 import { buildStressLibrary, clone, type StressLibrary } from '../fixtures/library';
 
@@ -57,19 +57,19 @@ beforeAll(async () => {
 
 afterEach(() => { vi.useRealTimers(); });
 
+const libraryRoute: Handler = (_url, init) =>
+	init?.method === 'PUT'
+		? route.PUT(new Request('http://localhost/api/library', { method: 'PUT', body: init.body as string }))
+		: init?.method === 'DELETE'
+			? route.DELETE()
+			: route.GET();
+
 beforeEach(() => {
 	vi.useFakeTimers();
 	db.doc = null;
 	db.puts = 0;
 	useStore.setState({ hydrated: false });
-	mockApi({
-		'/api/library': (_url, init) =>
-			init?.method === 'PUT'
-				? route.PUT(new Request('http://localhost/api/library', { method: 'PUT', body: init.body as string }))
-				: init?.method === 'DELETE'
-					? route.DELETE()
-					: route.GET(),
-	});
+	mockApi({ '/api/library': libraryRoute });
 });
 
 describe('guest library in this browser', () => {
@@ -81,7 +81,7 @@ describe('guest library in this browser', () => {
 		expect(s().library).toEqual(stress.library);
 	});
 
-	it('autosaves every edit to this browser and marks it as unsynced guest work', async () => {
+	it('autosaves every edit to this browser as unsynced guest work, once per burst, and at once when the page is hidden', async () => {
 		seedLocalLibrary(stress.library);
 		await mount();
 		s().renameTeam(s().library.teams[5].id, 'Edited offline');
@@ -91,6 +91,20 @@ describe('guest library in this browser', () => {
 		expect(stored()!.boxes.flatMap((b) => b.slots).filter(Boolean)).toHaveLength(101);
 		expect(localStorage.getItem(GUEST_KEY)).toBe('1');
 		expect(puts()).toHaveLength(0);
+
+		const setItem = vi.spyOn(Storage.prototype, 'setItem');
+		try {
+			for (let i = 0; i < 20; i++) s().renameTeam(s().library.teams[0].id, `Rename ${i}`);
+			await wait(300);
+			expect(setItem.mock.calls.filter(([k]) => k === LOCAL_KEY)).toHaveLength(1);
+			expect(stored()!.teams[0].name).toBe('Rename 19');
+		} finally {
+			setItem.mockRestore();
+		}
+
+		s().renameTeam(s().library.teams[0].id, 'Before close');
+		window.dispatchEvent(new Event('pagehide'));
+		expect(stored()!.teams[0].name).toBe('Before close');
 	});
 
 	it('survives a reload with every change', async () => {
@@ -120,36 +134,10 @@ describe('guest library in this browser', () => {
 		expect(fetchCalls).toHaveLength(0);
 	});
 
-	it('writes a burst of edits to storage once', async () => {
-		seedLocalLibrary(stress.library);
-		await mount();
-		const setItem = vi.spyOn(Storage.prototype, 'setItem');
-		try {
-			for (let i = 0; i < 20; i++) s().renameTeam(s().library.teams[0].id, `Rename ${i}`);
-			await wait(300);
-			expect(setItem.mock.calls.filter(([k]) => k === LOCAL_KEY)).toHaveLength(1);
-			expect(stored()!.teams[0].name).toBe('Rename 19');
-		} finally {
-			setItem.mockRestore();
-		}
-	});
-
-	it('writes a waiting save when the page is hidden', async () => {
-		seedLocalLibrary(stress.library);
-		await mount();
-		s().renameTeam(s().library.teams[0].id, 'Before close');
-		window.dispatchEvent(new Event('pagehide'));
-		expect(stored()!.teams[0].name).toBe('Before close');
-	});
-
-	it('starts fresh when the saved copy is corrupt', async () => {
+	it('starts fresh when the saved copy is corrupt, and keeps working in memory when browser storage is full', async () => {
 		localStorage.setItem(LOCAL_KEY, '{"teams": [ broken');
 		await mount();
 		expect(names(s().library)).toEqual(['Team 1']);
-	});
-
-	it('keeps working in memory when browser storage is full', async () => {
-		await mount();
 		const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
 			throw new DOMException('Quota exceeded', 'QuotaExceededError');
 		});
@@ -167,14 +155,16 @@ describe('guest library in this browser', () => {
 });
 
 describe('signed-in account library', () => {
-	it('loads the account library and saves it back unchanged', async () => {
+	it('loads the account library unchanged, writes nothing back, and appends no local copy that was never guest work', async () => {
 		db.doc = { library: clone(stress.library) };
+		seedLocalLibrary({ ...emptyLibrary(), teams: [newTeam({ name: 'Stale', members: [newSet('Mew')] })] });
 		auth.isSignedIn = true;
 		await mount();
 		expect(s().save).toBe('saved');
 		expect(s().library.teams).toEqual(stress.library.teams);
 		expect(s().library.boxes).toEqual(stress.library.boxes);
 		expect(cloud()!.teams).toEqual(stress.library.teams);
+		expect(puts()).toHaveLength(0);
 	});
 
 	it('appends guest teams with Pokémon on sign-in, then clears this browser', async () => {
@@ -190,14 +180,6 @@ describe('signed-in account library', () => {
 		expect(localStorage.getItem(GUEST_KEY)).toBeNull();
 	});
 
-	it('does not append a local copy that was never guest work', async () => {
-		db.doc = { library: clone(stress.library) };
-		seedLocalLibrary({ ...emptyLibrary(), teams: [newTeam({ name: 'Stale', members: [newSet('Mew')] })] });
-		auth.isSignedIn = true;
-		await mount();
-		expect(names(s().library)).not.toContain('Stale');
-	});
-
 	it('gives a new account the guest library', async () => {
 		seedLocalLibrary(stress.library);
 		auth.isSignedIn = true;
@@ -205,15 +187,7 @@ describe('signed-in account library', () => {
 		expect(cloud()).toEqual({ ...stress.library, updatedAt: expect.any(Number) });
 	});
 
-	it('does not write an unchanged account library back on load', async () => {
-		db.doc = { library: clone(stress.library) };
-		auth.isSignedIn = true;
-		await mount();
-		expect(s().save).toBe('saved');
-		expect(puts()).toHaveLength(0);
-	});
-
-	it('loads a returning account before Clerk has', async () => {
+	it('loads a returning account before Clerk has, and forgets the account hint when Clerk reports signed out', async () => {
 		db.doc = { library: clone(stress.library) };
 		localStorage.setItem('kingdra.account', '1');
 		auth.isLoaded = false;
@@ -221,17 +195,14 @@ describe('signed-in account library', () => {
 		await mount();
 		expect(s().library.teams).toEqual(stress.library.teams);
 		expect(s().save).toBe('saved');
-	});
 
-	it('forgets the account hint when Clerk reports signed out', async () => {
-		db.doc = { library: clone(stress.library) };
-		localStorage.setItem('kingdra.account', '1');
-		await mount();
+		await act(async () => setAuth({ isLoaded: true }));
+		await flush();
 		expect(localStorage.getItem('kingdra.account')).toBeNull();
 		expect(names(s().library)).toEqual(['Team 1']);
 	});
 
-	it('debounces edits into one save of the latest library', async () => {
+	it('debounces edits into one save of the latest library, and reports a failed save', async () => {
 		db.doc = { library: clone(stress.library) };
 		auth.isSignedIn = true;
 		await mount();
@@ -247,12 +218,7 @@ describe('signed-in account library', () => {
 		expect(cloud()!.teams[0].name).toBe('Rename 9');
 		expect(s().save).toBe('saved');
 		expect(localStorage.getItem(LOCAL_KEY)).toBeNull();
-	});
 
-	it('reports a failed save', async () => {
-		db.doc = { library: clone(stress.library) };
-		auth.isSignedIn = true;
-		await mount();
 		mockApi({ '/api/library': (_u, init) => (init?.method === 'PUT' ? new Response('', { status: 500 }) : route.GET()) });
 		s().createTeam({ name: 'Will fail' });
 		await wait(900);
@@ -291,10 +257,14 @@ describe('signed-in account library', () => {
 	it('signing out shows the guest library, never the account', async () => {
 		db.doc = { library: clone(stress.library) };
 		auth.isSignedIn = true;
-		const m = await mount();
-		m.unmount();
-		auth.isSignedIn = false;
 		await mount();
+		expect(names(s().library)).toEqual(names(stress.library));
+		s().createTeam({ name: 'Signed-in edit' });
+		await wait(900);
+		expect(names(cloud())).toContain('Signed-in edit');
+		expect(localStorage.getItem(LOCAL_KEY) ?? '').not.toContain('Signed-in edit');
+		await act(async () => setAuth({ isSignedIn: false }));
+		await flush();
 		expect(names(s().library)).toEqual(['Team 1']);
 		expect(stored()?.teams.map((t) => t.name) ?? []).not.toContain(stress.library.teams[0].name);
 	});
@@ -343,10 +313,16 @@ describe('deleting the account library', () => {
 		expect(cloud()).toBeNull();
 	});
 
-	it('puts the library back and saves again when the account survives', async () => {
+	it('deletes nothing when the library cannot be read first, and puts it back and saves again when the account survives', async () => {
 		db.doc = { library: clone(stress.library) };
 		auth.isSignedIn = true;
 		await mount();
+		mockApi({ '/api/library': () => new Response('', { status: 500 }) });
+		await expect(deleteCloudLibrary()).rejects.toThrow('Load failed (500)');
+		expect(methods()).not.toContain('DELETE');
+		expect(names(cloud())).toEqual(names(stress.library));
+
+		mockApi({ '/api/library': libraryRoute });
 		let restore = async () => {};
 		await act(async () => void (restore = await deleteCloudLibrary()));
 		expect(cloud()).toBeNull();
@@ -355,16 +331,6 @@ describe('deleting the account library', () => {
 		s().createTeam({ name: 'Saved again' });
 		await wait(900);
 		expect(names(cloud())).toContain('Saved again');
-	});
-
-	it('deletes nothing when the library cannot be read first', async () => {
-		db.doc = { library: clone(stress.library) };
-		auth.isSignedIn = true;
-		await mount();
-		mockApi({ '/api/library': () => new Response('', { status: 500 }) });
-		await expect(deleteCloudLibrary()).rejects.toThrow('Load failed (500)');
-		expect(methods()).not.toContain('DELETE');
-		expect(names(cloud())).toEqual(names(stress.library));
 	});
 });
 
@@ -377,7 +343,7 @@ describe('the save swim in the header', () => {
 
 	beforeEach(() => setViewport({ reducedMotion: false }));
 
-	it('swims two still frames after a guest save, bubbles only behind, then stops with no visible label', async () => {
+	it('swims two still frames after a guest save, bubbles only behind, then stops with no visible label, and never swims with reduced motion', async () => {
 		seedLocalLibrary(stress.library);
 		await renderApp();
 		expect(swim()).toBeNull();
@@ -401,6 +367,13 @@ describe('the save swim in the header', () => {
 		expect(swim()).toBeNull();
 		expect(seen).toEqual([0, 1]);
 		expect(hasText('Saved in this browser', status())).toBe(true);
+
+		act(() => setViewport({ reducedMotion: true }));
+		s().renameTeam(s().library.teams[1].id, 'Still');
+		await wait(400);
+		expect(stored()!.teams[1].name).toBe('Still');
+		expect(swim()).toBeNull();
+		expect(hasText('Saved in this browser', status())).toBe(true);
 	});
 
 	it('keeps swimming while an account save is in flight, and stops at once on an error', async () => {
@@ -419,16 +392,5 @@ describe('the save swim in the header', () => {
 		await flush();
 		expect(swim()).toBeNull();
 		expect(hasText('Not saved', status())).toBe(true);
-	});
-
-	it('never swims with reduced motion', async () => {
-		setViewport({ reducedMotion: true });
-		seedLocalLibrary(stress.library);
-		await renderApp();
-		s().renameTeam(s().library.teams[1].id, 'Still');
-		await wait(400);
-		expect(stored()!.teams[1].name).toBe('Still');
-		expect(swim()).toBeNull();
-		expect(hasText('Saved in this browser', status())).toBe(true);
 	});
 });

@@ -12,6 +12,8 @@ let container: HTMLDivElement;
 let root: Root;
 
 const render = (node: React.ReactNode, isDraft: boolean) => {
+	act(() => root.unmount());
+	root = createRoot(container);
 	useStore.setState({ draftMode: isDraft });
 	act(() => root.render(node));
 };
@@ -39,15 +41,13 @@ afterEach(() => {
 });
 
 describe('ability-aware matchups stay in Draft Mode', () => {
-	it('shows a Levitate Rotom-Wash weak to Ground outside Draft Mode', () => {
+	it('shows a Levitate Rotom-Wash weak to Ground outside Draft Mode, and immune to it in Draft Mode', () => {
 		render(<MatchupsView team={team} member={rotom} />, false);
 		expect(section('Weak ×2')?.textContent).toContain('Ground');
 		expect(section('Immune')?.textContent ?? '').not.toContain('Ground');
 		render(<TeamCoverage team={team} />, false);
 		expect(weakToGround()).toBe('Ground1');
-	});
 
-	it('shows it immune to Ground in Draft Mode', () => {
 		render(<MatchupsView team={team} member={rotom} />, true);
 		expect(section('Immune')?.textContent).toContain('Ground');
 		expect(section('Weak ×2')?.textContent ?? '').not.toContain('Ground');

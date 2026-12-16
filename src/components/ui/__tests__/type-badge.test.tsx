@@ -14,7 +14,7 @@ const contrast = (a: string, b: string) => {
 
 // The badge text is 11–12 px, so WCAG AA asks for 4.5:1 on every type color.
 describe('type badge contrast', () => {
-	it.each(Object.keys(TYPE_COLORS))('%s badge text clears 4.5:1', (type) => {
-		expect(contrast(TYPE_COLORS[type], typeText(type))).toBeGreaterThanOrEqual(4.5);
+	it('clears 4.5:1 on every type', () => {
+		Object.keys(TYPE_COLORS).forEach((type) => expect(contrast(TYPE_COLORS[type], typeText(type)), type).toBeGreaterThanOrEqual(4.5));
 	});
 });

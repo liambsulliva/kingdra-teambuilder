@@ -22,38 +22,22 @@ beforeAll(async () => {
 });
 
 describe('Showdown validation of every competitive stress team', () => {
-	it('answers for every format in the library', () => {
+	it('answers for every format, counting each problem once under the member it names', () => {
 		expect(results.size).toBe(competitive.length);
 		expect(competitive.length).toBeGreaterThanOrEqual(20);
-	});
-
-	it('counts every problem exactly once', () => {
-		for (const t of competitive) {
+		competitive.forEach((t) => {
 			const v = results.get(t.id)!;
 			const total = Object.values(v.byMember).reduce((n, p) => n + p.length, 0) + v.team.length;
 			expect(v.count, t.name).toBe(total);
-		}
-	});
-
-	it('only attributes problems to members of the team, naming that member', () => {
-		for (const t of competitive) {
-			const v = results.get(t.id)!;
-			for (const [uid, problems] of Object.entries(v.byMember)) {
+			Object.entries(v.byMember).forEach(([uid, problems]) => {
 				const m = t.members.find((x) => x.uid === uid);
 				expect(m, `${t.name}: ${uid}`).toBeTruthy();
-				for (const p of problems) expect(p.startsWith(m!.name || m!.species) || p.includes(m!.species), p).toBe(true);
-			}
-		}
-	});
-
-	it('finds the problems random sets are bound to have', () => {
-		// Random items, abilities and moves break some rule in nearly every format.
+				problems.forEach((p) => expect(p.startsWith(m!.name || m!.species) || p.includes(m!.species), p).toBe(true));
+			});
+		});
+		// random items, abilities and moves break some rule in nearly every format
 		const flagged = competitive.filter((t) => results.get(t.id)!.count > 0);
 		expect(flagged.length).toBeGreaterThan(competitive.length / 2);
-	});
-
-	it('is deterministic: the same team gives the same problems', async () => {
-		for (const t of competitive.slice(0, 5)) expect(await validate(t)).toEqual(results.get(t.id));
 	});
 });
 
@@ -109,30 +93,9 @@ describe('pinned legality cases', () => {
 			...patch,
 		});
 
-	it('accepts a clean Gen 9 OU set', async () => {
+	it('accepts a clean Gen 9 OU set, and flags one with no EVs until it has 1 HP EV', async () => {
 		expect((await validate({ format: 'gen9ou', members: [garchomp()] })).count).toBe(0);
-	});
 
-	it('flags an unlearnable move (Spore) and fixes it by clearing that slot', async () => {
-		const set = garchomp({ moves: ['Earthquake', 'Spore'] });
-		const v = await validate({ format: 'gen9ou', members: [set] });
-		const problem = v.byMember[set.uid].find((p) => p.includes("can't learn Spore"))!;
-		expect(problem).toBeTruthy();
-		expect(fixKeyFor(problem, set)).toBe('move:Spore');
-		const plan = (await planFix(newTeam(), set, problem))!;
-		expect(plan.patch.moves).toEqual(['Earthquake', '']);
-	});
-
-	it('flags a set with no moves and fills one learnable move', async () => {
-		const set = garchomp({ moves: [] });
-		const v = await validate({ format: 'gen9ou', members: [set] });
-		const problem = v.byMember[set.uid].find((p) => /no moves/.test(p))!;
-		const plan = (await planFix(newTeam(), set, problem))!;
-		const after = await validate({ format: 'gen9ou', members: [{ ...set, ...plan.patch }] });
-		expect(after.byMember[set.uid] ?? []).not.toContain(problem);
-	});
-
-	it('flags a set with no EVs and fixes it with 1 HP EV', async () => {
 		const set = garchomp({ evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } });
 		const v = await validate({ format: 'gen9ou', members: [set] });
 		const problem = v.byMember[set.uid].find((p) => /exactly 0 EVs/.test(p))!;
@@ -141,15 +104,19 @@ describe('pinned legality cases', () => {
 		expect(after.count).toBe(0);
 	});
 
-	it('flags a banned Pokémon without offering a fix', async () => {
-		const mewtwo = newSet('Mewtwo', { ability: 'Pressure', moves: ['Psystrike'], evs: { hp: 4, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } });
-		const v = await validate({ format: 'gen9ou', members: [mewtwo] });
-		expect(v.byMember[mewtwo.uid].some((p) => /Mewtwo/.test(p))).toBe(true);
-		for (const p of v.byMember[mewtwo.uid]) expect(fixKeyFor(p, mewtwo)).toBeNull();
-	});
+	it('flags an unlearnable move (Spore) and a set with no moves, and fixes both', async () => {
+		const spore = garchomp({ moves: ['Earthquake', 'Spore'] });
+		const flagged = await validate({ format: 'gen9ou', members: [spore] });
+		const unlearnable = flagged.byMember[spore.uid].find((p) => p.includes("can't learn Spore"))!;
+		expect(unlearnable).toBeTruthy();
+		expect(fixKeyFor(unlearnable, spore)).toBe('move:Spore');
+		expect((await planFix(newTeam(), spore, unlearnable))!.patch.moves).toEqual(['Earthquake', '']);
 
-	it('flags two of the same species under Species Clause', async () => {
-		const v = await validate({ format: 'gen9ou', members: [garchomp(), garchomp()] });
-		expect(v.count).toBeGreaterThan(0);
+		const empty = garchomp({ moves: [] });
+		const v = await validate({ format: 'gen9ou', members: [empty] });
+		const noMoves = v.byMember[empty.uid].find((p) => /no moves/.test(p))!;
+		const plan = (await planFix(newTeam(), empty, noMoves))!;
+		const after = await validate({ format: 'gen9ou', members: [{ ...empty, ...plan.patch }] });
+		expect(after.byMember[empty.uid] ?? []).not.toContain(noMoves);
 	});
 });

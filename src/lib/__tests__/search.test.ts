@@ -7,24 +7,18 @@ const ou = newTeam({ name: 'OU', gen: 9, format: 'gen9ou' });
 const casual = newTeam({ name: 'Casual', mode: 'casual', gen: 9, format: 'casual' });
 
 describe('search terms', () => {
-	it('matches names only below three letters', () => {
+	it('matches names only below three letters, and finds moves by any word, with or without punctuation', () => {
 		expect(searchTerms(ou, 'to')).toBe(NO_TERMS);
 		expect(searchTerms(ou, ' u-')).toBe(NO_TERMS);
-	});
-
-	it('finds moves by any word, with or without punctuation', () => {
 		expect([...searchTerms(ou, 'spikes').moves]).toEqual(expect.arrayContaining(['spikes', 'toxicspikes']));
 		expect([...searchTerms(ou, 'Toxic Spikes').moves]).toEqual(['toxicspikes']);
 		expect(searchTerms(ou, 'uturn').moves.has('uturn')).toBe(true);
 		expect(searchTerms(ou, 'u-turn').moves.has('uturn')).toBe(true);
 	});
 
-	it('turns a support category into its moves', () => {
+	it('turns a support category into its moves, and finds roles in Competitive only, plus types and abilities', () => {
 		expect([...searchTerms(ou, 'hazards').moves].sort()).toEqual(supportMoveIds('Hazards').sort());
 		expect(supportMoveIds('All support')).toEqual([]);
-	});
-
-	it('finds roles in Competitive only, plus types and abilities', () => {
 		expect(searchTerms(ou, 'hazard').roles).toEqual(['Hazard Setter', 'Hazard Removal']);
 		expect(searchTerms(casual, 'hazard').roles).toEqual([]);
 		expect(searchTerms(ou, 'dragon').types).toEqual(['Dragon']);
@@ -45,19 +39,16 @@ describe('search terms', () => {
 });
 
 describe('move index', () => {
-	it('lists what every species in the format can learn', async () => {
+	it('lists what every species in the format can learn, from the Champions learnsets in Champions', async () => {
 		const index = await moveIndex(ou);
 		expect(index.get('Toxapex')!.has('toxicspikes')).toBe(true);
 		expect(index.get('Garchomp')!.has('stealthrock')).toBe(true);
 		expect(index.get('Garchomp')!.has('stickyweb')).toBe(false);
 		expect(moveIndex(ou)).toBe(moveIndex({ ...ou }));
-	});
 
-	it('uses Champions learnsets in Champions', async () => {
-		const champions = newTeam({ name: 'Champions', gen: 9, format: 'gen9championsou' });
-		const index = await moveIndex(champions);
-		expect(index.size).toBeGreaterThan(0);
-		for (const set of index.values()) expect(set.size).toBeGreaterThan(0);
+		const champions = await moveIndex(newTeam({ name: 'Champions', gen: 9, format: 'gen9championsou' }));
+		expect(champions.size).toBeGreaterThan(0);
+		champions.forEach((set, species) => expect(set.size, species).toBeGreaterThan(0));
 	});
 
 	it('starts new members at the format’s level', () => {

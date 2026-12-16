@@ -74,14 +74,10 @@ async function openRosterTab() {
 }
 
 describe('dragging a Roster tab row', () => {
-	it('makes your roster rows draggable', async () => {
+	it('makes your roster rows draggable, and adds the pick at the party slot it lands on', async () => {
 		await openRosterTab();
 		const rows = [...document.querySelectorAll('[aria-roledescription="draggable pick"]')].map((row) => row.getAttribute('aria-label'));
 		expect(rows).toEqual(MINE);
-	});
-
-	it('adds the pick at the party slot it lands on', async () => {
-		await openRosterTab();
 		drop(pick('Muk'), { kind: 'party', index: 0 });
 		expect(party()).toEqual(['Muk', 'Kingdra']);
 		expect(roster()).toHaveLength(3);
@@ -95,8 +91,10 @@ describe('dragging a Roster tab row', () => {
 		expect(s().toasts.at(-1)?.message).toMatch(/Garchomp/);
 	});
 
-	it('releases a pick dropped on nothing', async () => {
+	it("releases a pick dropped on nothing, but leaves a suggestion that isn't a roster pick alone", async () => {
 		await openRosterTab();
+		drop({ kind: 'candidate', species: 'Muk' }, undefined);
+		expect(roster()).toHaveLength(3);
 		drop(pick('Muk'), undefined);
 		expect(roster().map((r) => r.species)).toEqual(['Kingdra', 'Tinkaton']);
 		expect(s().dialog).toBeNull();
@@ -108,11 +106,5 @@ describe('dragging a Roster tab row', () => {
 		expect(roster()).toHaveLength(3);
 		expect(s().dialog).toBe('releasePick');
 		expect(s().pendingRelease).toBe(entry('Kingdra').uid);
-	});
-
-	it("leaves a suggestion that isn't a roster pick alone when dropped on nothing", async () => {
-		await openRosterTab();
-		drop({ kind: 'candidate', species: 'Muk' }, undefined);
-		expect(roster()).toHaveLength(3);
 	});
 });

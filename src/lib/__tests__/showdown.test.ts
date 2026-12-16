@@ -32,7 +32,7 @@ describe('Showdown text', () => {
 		expect(skipped).toEqual(['NotAPokemon']);
 	});
 
-	it('skips names that are only keys every object has', () => {
+	it('skips names that are only keys every object has, but imports species with unusual dex numbers', () => {
 		const keys = [...Object.getOwnPropertyNames(Object.prototype), 'prototype'];
 		const text = [...keys, 'Mew'].map((name) => `${name}\n- Tackle`).join('\n\n');
 		const { teams, skipped } = importTeams(text, { mode: 'competitive', gen: 9, format: 'gen9ou' });
@@ -40,9 +40,6 @@ describe('Showdown text', () => {
 		expect(skipped).toEqual(keys);
 		expect(importSet('constructor')).toBeNull();
 		expect(importSet('Nick (constructor) @ Leftovers')).toBeNull();
-	});
-
-	it('still imports species with unusual dex numbers', () => {
 		['MissingNo.', 'Syclant', 'Pokestar Smeargle'].forEach((name) => expect(importSet(name)?.species).toBe(name));
 	});
 
@@ -50,17 +47,14 @@ describe('Showdown text', () => {
 		const seven = Array.from({ length: 7 }, () => 'Pikachu\n- Thunderbolt').join('\n\n');
 		const { teams, skipped } = importTeams(seven, { mode: 'competitive', gen: 9, format: 'gen9ou' });
 		expect(teams[0].members).toHaveLength(6);
-		expect(skipped).toHaveLength(1);
+		expect(skipped).toEqual(['Pikachu (team already has six)']);
 	});
 });
 
 describe('Smogon set loading', () => {
-	it('keeps the ability a set names, or the species default when the set leaves it out', () => {
+	it('keeps the ability a set names or the species default, and takes the first spread when a set lists alternatives', () => {
 		expect(smogonPatch({ ability: ['Rough Skin', 'Iron Barbs'] }, 'Sand Stream').ability).toBe('Rough Skin');
 		expect(smogonPatch({ moves: ['Earthquake'] }, 'Sand Stream').ability).toBe('Sand Stream');
-	});
-
-	it('takes the first EV and IV spread when a set lists alternatives', () => {
 		const patch = smogonPatch({ evs: [{ atk: 252, spe: 252 }, { hp: 252, spd: 4 }] }, 'Defiant');
 		expect(patch.evs).toEqual({ hp: 0, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 });
 	});

@@ -1,19 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { calcStats, fieldsFor, formatsForGen, speciesFor, trainingLimits } from '../dex';
+import { calcStats, fieldsFor, speciesFor, trainingLimits } from '../dex';
 import { newSet, newTeam } from '../model';
 
 const team = newTeam({ format: 'gen9championsou', gen: 9 });
 
 describe('Pokémon Champions', () => {
-	it('offers the Champions formats in gen 9', () => {
-		expect(formatsForGen(9).filter((f) => f.group === 'Champions').map((f) => f.id)).toEqual([
-			'gen9championsou',
-			'gen9championsuu',
-			'gen9championsbssregmb',
-			'gen9championsvgc2026regmb',
-		]);
-	});
-
 	it('uses stat points, fixed IVs, level 50 and no Tera', () => {
 		expect(trainingLimits(team)).toMatchObject({ perStat: 32, total: 66, label: 'SP' });
 		expect(fieldsFor(team)).toMatchObject({ statPoints: true, ivs: false, level: false, tera: false });

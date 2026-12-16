@@ -40,7 +40,7 @@ describe('fix matching', () => {
 		).toBe('item');
 	});
 
-	it('does not offer a fix when the set does not have the problem', () => {
+	it('offers no fix when the set does not have the problem, or the problem needs a decision', () => {
 		// Another Kingambit in the team can be the one the validator means.
 		expect(
 			fixKeyFor(
@@ -57,9 +57,7 @@ describe('fix matching', () => {
 				trained
 			)
 		).toBeNull();
-	});
 
-	it('offers no fix for problems that need a decision', () => {
 		expect(fixKeyFor("Kingambit can't have Moody.", kingambit)).toBeNull();
 		expect(
 			fixKeyFor('Mewtwo is tagged Uber, which is banned.', kingambit)
@@ -71,28 +69,19 @@ describe('fix matching', () => {
 });
 
 describe('fix plans', () => {
-	it('sets HP EVs to 1 for a set with no EVs', async () => {
-		const plan = await planFix(team, kingambit, 'Kingambit has exactly 0 EVs');
-		expect(plan?.patch.evs?.hp).toBe(1);
-		expect(plan?.changes).toEqual(['HP EVs: 0 → 1']);
-	});
+	it('sets HP EVs to 1, fills the first move from the pool and removes a move that cannot be learned', async () => {
+		const evs = await planFix(team, kingambit, 'Kingambit has exactly 0 EVs');
+		expect(evs?.patch.evs?.hp).toBe(1);
+		expect(evs?.changes).toEqual(['HP EVs: 0 → 1']);
 
-	it('fills the first move with the first move in the pool', async () => {
-		const set = newSet('Zamazenta');
 		const pool = await learnableMoves(team, 'Zamazenta', 100);
-		const plan = await planFix(team, set, 'Zamazenta has no moves');
-		expect(plan?.patch.moves?.[0]).toBe(pool[0].name);
-		expect(plan?.patch.moves?.slice(1)).toEqual(['', '', '']);
-	});
+		const filled = await planFix(team, newSet('Zamazenta'), 'Zamazenta has no moves');
+		expect(filled?.patch.moves?.[0]).toBe(pool[0].name);
+		expect(filled?.patch.moves?.slice(1)).toEqual(['', '', '']);
 
-	it('removes a move that cannot be learned', async () => {
-		const plan = await planFix(
-			team,
-			kingambit,
-			"Kingambit can't learn Sucker Punch."
-		);
-		expect(plan?.patch.moves).toEqual(['Kowtow Cleave', '']);
-		expect(plan?.changes).toEqual(['Move 2: Sucker Punch → empty']);
+		const removed = await planFix(team, kingambit, "Kingambit can't learn Sucker Punch.");
+		expect(removed?.patch.moves).toEqual(['Kowtow Cleave', '']);
+		expect(removed?.changes).toEqual(['Move 2: Sucker Punch → empty']);
 	});
 });
 
