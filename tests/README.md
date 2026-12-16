@@ -4,7 +4,7 @@ Three Vitest projects, defined in `vitest.config.ts` (`test.projects`):
 
 | Project | Where | What | Run |
 | --- | --- | --- | --- |
-| unit | `src/**/*.test.{ts,tsx}` | Colocated library tests; the elastic slider, controls, skeletons and type badge contrast (`src/components/ui/__tests__`); layout breakpoints and the no-all-caps rule (`src/lib/__tests__/breakpoints.test.ts`); the server-side Clerk proxy (`src/__tests__/proxy.test.ts`) | part of both commands |
+| unit | `src/**/*.test.{ts,tsx}` | Colocated library tests; the elastic slider, controls, skeletons and type badge contrast (`src/components/ui/__tests__`); the shared team's preview image (`src/components/share/page/__tests__`); layout breakpoints and the no-all-caps rule (`src/lib/__tests__/breakpoints.test.ts`); the server-side Clerk proxy (`src/__tests__/proxy.test.ts`) | part of both commands |
 | simple | `tests/simple` | Fast checks of the model, dex, store, drag rules and API routes, plus the everyday flows on desktop, phone and tablet (~2 s) | `npm run test:simple` (watch: `npm test`) |
 | comprehensive | `tests/comprehensive` | The stress suite: every user flow against 32 seeded teams and 100 boxed Pokémon (~15 s) | `npm run test:comprehensive` |
 
@@ -33,7 +33,7 @@ The seed is printed by `stress-data.test.ts`. Replay a run with `STRESS_SEED=<n>
 
 ## The test environment
 
-Server code, and any test that reads files with `node:fs` or `node:path`, runs in Node, not jsdom: `src/__tests__/proxy.test.ts`, `src/lib/__tests__/breakpoints.test.ts` and `src/lib/__tests__/drafteon.test.ts` opt into `// @vitest-environment node`. In jsdom, a production build (Vercel sets `NODE_ENV=production`) swaps Node built-ins such as `node:async_hooks` for empty stubs, and Clerk's middleware throws `AsyncLocalStorage is not a constructor` as it loads. It lives in the unit project because the DOM setup below needs jsdom.
+Server code, and any test that reads files with `node:fs` or `node:path`, runs in Node, not jsdom: `src/__tests__/proxy.test.ts`, `src/lib/__tests__/breakpoints.test.ts`, `src/lib/__tests__/drafteon.test.ts` and `src/components/share/page/__tests__/previewImage.test.ts` opt into `// @vitest-environment node`. In jsdom, a production build (Vercel sets `NODE_ENV=production`) swaps Node built-ins such as `node:async_hooks` for empty stubs, and Clerk's middleware throws `AsyncLocalStorage is not a constructor` as it loads. It lives in the unit project because the DOM setup below needs jsdom.
 
 `tests/setup/dom.tsx` runs before the simple and comprehensive files:
 
@@ -74,6 +74,8 @@ Server code, and any test that reads files with `node:fs` or `node:path`, runs i
 | Validation | Showdown's validator on every competitive team, counting and attribution, determinism, every offered fix clears its problem, pinned legal and illegal sets | `stress-validator` |
 | Store fuzz | 3,000 random actions with invariants after each (a member always on the card included), sets intact while travelling, fill and empty every team, pack all 275 into boxes and back, duplicate and delete all | `stress-store-fuzz` |
 | API | library (auth, new account, normalize, migrate, prefer the new library, bad bodies, delete), roles, sets, suggestions (default format, cache headers, fallbacks), validate | `simple/api` |
+| Public team page | full competitive team, casual team, a generation without items or abilities, Pokémon and moves from outside the generation, a move held twice, copy as Showdown text, link to the import, expiry on a guest link only, an expired link's cached page, only DVs below 15, missing slug (404, saved theme kept), title, description and `noindex`, saved sprite set, sprite fallbacks | `simple/share-page` |
+| Preview image | 1200×630 PNG, with sprites, with none loading and with damaged ones; the sprite of a Pokémon from outside the generation; one time limit for all sprites; emoji, Japanese and Arabic names when their downloads fail or never answer; padding trimmed off a sprite | `previewImage` |
 
 ## Known issues
 
