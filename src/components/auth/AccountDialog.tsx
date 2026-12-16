@@ -7,19 +7,22 @@ import { ViewSwap } from '@/components/ui/motion-ui';
 import { Dialog } from '@/components/shell/Dialogs';
 import { useStore } from '@/lib/store';
 import { errorMarks, type Account, type AuthProvider } from '@/lib/auth/types';
-import { FormError, TextLink } from './AuthDialog';
+import { CODE_WIDTH } from './AuthDialog';
 import { Avatar } from './AccountMenu';
-import { PasswordField } from './fields';
+import { CodeStep } from './CodeStep';
+import { FormError, PasswordField, TextLink } from './fields';
 import { LockGlyph, PROVIDERS } from './glyphs';
 
 const ACCOUNT_WIDTH = 460;
 
-type AccountView = 'main' | 'password' | 'delete';
+type AccountView = 'main' | 'password' | 'delete' | 'verify' | 'verifyCode';
 
 const TITLES = (account: Account): Record<AccountView, string> => ({
 	main: 'Account',
 	password: account.hasPassword ? 'Change password' : 'Set a password',
 	delete: 'Delete your account?',
+	verify: "Confirm it's you",
+	verifyCode: "Confirm it's you",
 });
 
 const AccountTitle = ({
@@ -30,7 +33,7 @@ const AccountTitle = ({
 	view: AccountView;
 }) => (
 	<span
-		key={view}
+		key={TITLES(account)[view]}
 		className='inline-block animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)]'
 	>
 		{TITLES(account)[view]}
@@ -71,6 +74,19 @@ const AccountBody = ({
 	const toast = useStore((s) => s.toast);
 	const [current, setCurrent] = useState('');
 	const [next, setNext] = useState('');
+	const [secret, setSecret] = useState('');
+	const [lastFailures, setLastFailures] = useState(account.failures);
+	const [lastVerifying, setLastVerifying] = useState(account.verifying);
+	// a refused code empties the boxes, and a check that is over leaves nothing typed behind
+	if (
+		lastFailures !== account.failures ||
+		lastVerifying !== account.verifying
+	) {
+		setLastFailures(account.failures);
+		setLastVerifying(account.verifying);
+		if (account.verifying !== 'password' || lastVerifying !== 'password')
+			setSecret('');
+	}
 	const isBusy = account.busy !== null;
 	const hasError = !!account.error;
 	const marks = errorMarks(account.error);
@@ -91,6 +107,75 @@ const AccountBody = ({
 
 	return (
 		<ViewSwap id={view} dir={view === 'main' ? -1 : 1}>
+			{view === 'verify' && (
+				<form
+					noValidate
+					className='flex flex-col gap-5'
+					onSubmit={(e) => {
+						e.preventDefault();
+						if (!isBusy) void account.verify(secret);
+					}}
+				>
+					<PasswordField
+						label='Current password'
+						autoComplete='current-password'
+						autoFocus
+						value={secret}
+						onChange={typing(setSecret)}
+						isInvalid={marks.current}
+					/>
+					<FormError message={account.error} />
+					<div className='flex flex-wrap items-center gap-2 pt-1'>
+						<TextLink
+							disabled={isBusy}
+							onClick={() => void account.verifyByCode()}
+						>
+							{account.busy === 'resend' ? 'Sending' : 'Email a code instead'}
+						</TextLink>
+						<span className='flex-1' />
+						<Button
+							type='submit'
+							variant='accent'
+							icon='check'
+							disabled={isBusy || !secret}
+						>
+							{account.busy === 'verify' ? 'Checking' : 'Confirm'}
+						</Button>
+					</div>
+				</form>
+			)}
+			{view === 'verifyCode' && (
+				<form
+					noValidate
+					className='flex flex-col gap-5'
+					onSubmit={(e) => {
+						e.preventDefault();
+						if (!isBusy) void account.verify(secret);
+					}}
+				>
+					<CodeStep
+						intro='Enter the code sent to'
+						email={account.email}
+						code={secret}
+						onCode={(code) => {
+							if (hasError) account.clearError();
+							setSecret(code);
+						}}
+						onComplete={(code) => void account.verify(code)}
+						onResend={() => void account.verifyByCode()}
+						error={account.error}
+						failures={account.failures}
+						resendIn={account.resendIn}
+						busy={
+							account.busy === 'verify'
+								? 'submit'
+								: account.busy === 'resend'
+									? 'resend'
+									: null
+						}
+					/>
+				</form>
+			)}
 			{view === 'main' && (
 				<div className='flex flex-col gap-5'>
 					<div className='flex items-center gap-3'>
@@ -246,13 +331,24 @@ export const AccountDialog = ({
 	onClose,
 	account,
 }: AccountDialogProps) => {
-	const [view, setView] = useState<AccountView>('main');
+	const [chosen, setView] = useState<AccountView>('main');
+	// a check covers the view that asked for it, which comes back when the check ends
+	const view = account.verifying
+		? account.verifying === 'code'
+			? 'verifyCode'
+			: 'verify'
+		: chosen;
 	const close = () => {
+		account.cancelVerify();
 		account.clearError();
 		setView('main');
 		onClose();
 	};
 	const back = () => {
+		if (account.verifying) {
+			account.cancelVerify();
+			return;
+		}
 		account.clearError();
 		setView('main');
 	};
@@ -262,7 +358,7 @@ export const AccountDialog = ({
 			onClose={close}
 			onBack={view === 'main' ? undefined : back}
 			title={<AccountTitle account={account} view={view} />}
-			width={ACCOUNT_WIDTH}
+			width={view === 'verifyCode' ? CODE_WIDTH : ACCOUNT_WIDTH}
 			shake={account.failures}
 		>
 			<AccountBody

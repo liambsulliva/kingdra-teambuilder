@@ -218,6 +218,10 @@ const SignIn = () => {
 	const flow = useClerkAuthFlow(close);
 	// signing in from another tab unmounts this, and it must not come back open after signing out
 	useEffect(() => close, []); // eslint-disable-line react-hooks/exhaustive-deps
+	// a Google or Discord sign-in can come back still needing a new password
+	useEffect(() => {
+		if (flow.mustReset) setDialog('signIn');
+	}, [flow.mustReset, setDialog]);
 	return (
 		<>
 			<IconButton icon='account' label='Sign in to sync your teams' tooltipAlign='end' onClick={() => setDialog('signIn')} />

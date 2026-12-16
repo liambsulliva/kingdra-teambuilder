@@ -14,6 +14,7 @@ export const MOCK = {
 	password: 'swiftswim',
 	code: '424242',
 	email: 'liam@example.com',
+	leaked: 'leaked-swim', // the password Clerk calls compromised
 };
 
 const RESEND_SECONDS = 30;
@@ -27,6 +28,7 @@ export const useMockAuthFlow: UseAuthFlow = (onDone) => {
 	const [error, setError] = useState('');
 	const [failures, setFailures] = useState(0);
 	const [resendIn, setResendIn] = useState(0);
+	const [mustReset, setMustReset] = useState(false);
 	useEffect(() => {
 		if (!resendIn) return;
 		const timer = setTimeout(() => setResendIn(resendIn - 1), 1000);
@@ -60,10 +62,16 @@ export const useMockAuthFlow: UseAuthFlow = (onDone) => {
 		error,
 		failures,
 		resendIn,
+		lastUsed: 'google',
+		mustReset,
 		go,
 		clearError: () => setError(''),
 		signIn: (address, password) =>
 			run('submit', () => {
+				if (password === MOCK.leaked) {
+					setMustReset(true);
+					return sendCode(address, 'resetCode');
+				}
 				if (password !== MOCK.password) return AUTH_ERRORS.credentials;
 				if (address.startsWith('new')) return sendCode(address, 'deviceCode');
 				onDone();
@@ -111,6 +119,11 @@ const idleAccount = (): Account => ({
 	busy: null,
 	error: '',
 	failures: 0,
+	verifying: null,
+	resendIn: 0,
+	verify: nothing,
+	verifyByCode: nothing,
+	cancelVerify: () => {},
 	clearError: () => {},
 	signOut: nothing,
 	changePassword: async () => true,
@@ -126,6 +139,8 @@ export const useMockAccount = (onSignOut: () => void): Account => {
 	const [busy, setBusy] = useState<AccountBusy>(null);
 	const [error, setError] = useState('');
 	const [failures, setFailures] = useState(0);
+	// deleting asks for a check first, as Clerk does once a sign-in is 10 minutes old
+	const [verifying, setVerifying] = useState<Account['verifying']>(null);
 	const run = async (kind: AccountBusy, step: () => string | void) => {
 		setBusy(kind);
 		setError('');
@@ -161,6 +176,18 @@ export const useMockAccount = (onSignOut: () => void): Account => {
 			void (await run(provider, () => link(provider, MOCK.email))),
 		disconnect: async (provider) =>
 			void (await run(provider, () => link(provider))),
-		deleteAccount: async () => void (await run('delete', onSignOut)),
+		verifying,
+		verify: async (secret) =>
+			void (await run('verify', () => {
+				if (verifying === 'code' && secret !== MOCK.code)
+					return AUTH_ERRORS.codeWrong;
+				if (verifying === 'password' && secret !== MOCK.password)
+					return AUTH_ERRORS.currentPassword;
+				setVerifying(null);
+				onSignOut();
+			})),
+		verifyByCode: async () => setVerifying('code'),
+		cancelVerify: () => setVerifying(null),
+		deleteAccount: async () => setVerifying('password'),
 	};
 };

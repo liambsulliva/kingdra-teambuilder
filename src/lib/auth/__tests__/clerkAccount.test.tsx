@@ -3,17 +3,35 @@ import { act, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { ClerkAPIResponseError } from '@clerk/nextjs/errors';
 import { useClerkAccount } from '../clerkAccount';
+import { useStore } from '@/lib/store';
 import { AUTH_ERRORS, type Account } from '../types';
 
 const clerk = vi.hoisted(() => ({
 	user: undefined as Record<string, unknown> | null | undefined,
 	signOut: vi.fn(),
 	setActive: vi.fn(),
+	session: null as unknown,
+	live: null as unknown, // what useClerk().session reads, which goes null as soon as Clerk ends it
 }));
 vi.mock('@clerk/nextjs', () => ({
 	useUser: () => ({ user: clerk.user }),
-	useClerk: () => ({ signOut: clerk.signOut, setActive: clerk.setActive }),
+	useSession: () => ({ session: clerk.session }),
+	useClerk: () => ({
+		signOut: clerk.signOut,
+		setActive: clerk.setActive,
+		get session() {
+			return clerk.live;
+		},
+	}),
 }));
+
+const session = {
+	factorVerificationAge: [0, -1] as [number, number] | null,
+	reload: vi.fn(),
+	startVerification: vi.fn(),
+	prepareFirstFactorVerification: vi.fn(),
+	attemptFirstFactorVerification: vi.fn(),
+};
 
 const library = vi.hoisted(() => ({ remove: vi.fn(), restore: vi.fn() }));
 vi.mock('@/lib/hooks', () => ({ deleteCloudLibrary: library.remove }));
@@ -45,6 +63,8 @@ const signIn = (overrides: Record<string, unknown> = {}) => {
 	return user;
 };
 
+const STALE = 'session_reverification_required';
+
 const apiError = (code: string, status = 422, longMessage = '') =>
 	new ClerkAPIResponseError(code, {
 		status,
@@ -70,6 +90,19 @@ beforeEach(() => {
 		globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 	).IS_REACT_ACT_ENVIRONMENT = true;
 	clerk.user = undefined;
+	clerk.session = session;
+	clerk.live = session;
+	session.factorVerificationAge = [0, -1];
+	session.reload.mockReset().mockResolvedValue(session);
+	session.startVerification.mockReset().mockResolvedValue({
+		supportedFirstFactors: [
+			{ strategy: 'password' },
+			{ strategy: 'email_code', emailAddressId: 'idn_1' },
+		],
+	});
+	session.prepareFirstFactorVerification.mockReset().mockResolvedValue({});
+	session.attemptFirstFactorVerification.mockReset().mockResolvedValue({});
+	useStore.setState({ toasts: [] });
 	clerk.signOut.mockReset().mockResolvedValue(undefined);
 	clerk.setActive.mockReset().mockResolvedValue(undefined);
 	library.restore.mockReset().mockResolvedValue(undefined);
@@ -182,15 +215,90 @@ describe('changePassword', () => {
 		expect(account).toMatchObject({ busy: null, error: message, failures: 1 });
 	});
 
-	it('asks for a new sign-in when Clerk wants reverification', async () => {
+	it('answers a check with the current password that was already typed', async () => {
+		const updatePassword = vi
+			.fn()
+			.mockRejectedValueOnce(apiError(STALE, 403))
+			.mockResolvedValue(undefined);
+		signIn({ updatePassword });
+		mount();
+		expect(await run((a) => a.changePassword('old-pass', 'new-pass'))).toBe(
+			true
+		);
+		expect(session.attemptFirstFactorVerification).toHaveBeenCalledWith({
+			strategy: 'password',
+			password: 'old-pass',
+		});
+		expect(updatePassword).toHaveBeenCalledTimes(2);
+		expect(account).toMatchObject({ verifying: null, busy: null, failures: 0 });
+	});
+
+	it('marks the current password when that check refuses it', async () => {
+		session.attemptFirstFactorVerification.mockRejectedValue(
+			apiError('form_password_incorrect')
+		);
 		signIn({
-			updatePassword: vi
-				.fn()
-				.mockRejectedValue(apiError('session_reverification_required', 403)),
+			updatePassword: vi.fn().mockRejectedValue(apiError(STALE, 403)),
 		});
 		mount();
-		expect(await run((a) => a.changePassword('a', 'b'))).toBe(false);
-		expect(account!.error).toMatch(/sign out and back in/);
+		expect(await run((a) => a.changePassword('wrong', 'new-pass'))).toBe(
+			false
+		);
+		expect(account).toMatchObject({
+			verifying: null,
+			error: AUTH_ERRORS.currentPassword,
+			failures: 1,
+		});
+	});
+
+	it('emails a code before a first password is set', async () => {
+		const updatePassword = vi
+			.fn()
+			.mockRejectedValueOnce(apiError(STALE, 403))
+			.mockResolvedValue(undefined);
+		signIn({ passwordEnabled: false, updatePassword });
+		mount();
+		let result: Promise<boolean>;
+		await act(async () => {
+			result = account!.changePassword('', 'new-pass');
+		});
+		expect(session.prepareFirstFactorVerification).toHaveBeenCalledWith({
+			strategy: 'email_code',
+			emailAddressId: 'idn_1',
+		});
+		expect(account).toMatchObject({
+			verifying: 'code',
+			busy: null,
+			resendIn: 30,
+		});
+		await run((a) => a.verify('424242'));
+		expect(await result!).toBe(true);
+		expect(updatePassword).toHaveBeenCalledTimes(2);
+		expect(account!.verifying).toBeNull();
+	});
+
+	it('toasts a lock that ended the session, because the dialog closes with it', async () => {
+		signIn({
+			updatePassword: vi.fn(async () => {
+				clerk.live = null;
+				// what Clerk answers the attempt that uses up the last try
+				throw new ClerkAPIResponseError('locked', {
+					status: 422,
+					data: [
+						{
+							code: 'form_password_validation_failed',
+							message: 'Incorrect password.',
+							meta: { remaining_attempts: 0, lockout_expires_in_seconds: 3599 },
+						},
+					],
+				});
+			}),
+		});
+		mount();
+		await run((a) => a.changePassword('a', 'b'));
+		expect(useStore.getState().toasts.map((t) => t.message)).toEqual([
+			'Too many wrong tries have locked this account for 60 minutes.',
+		]);
 	});
 
 	it('counts a repeated failure and clears the message', async () => {
@@ -311,6 +419,77 @@ describe('deleteAccount', () => {
 			error: AUTH_ERRORS.offline,
 			failures: 1,
 		});
+	});
+
+	it('asks for the password before it touches the saved teams when the sign-in is old', async () => {
+		// the browser's copy of the age is only right after a reload
+		session.reload.mockImplementation(async () => {
+			session.factorVerificationAge = [42, -1];
+		});
+		const user = signIn();
+		mount();
+		let result: Promise<void>;
+		await act(async () => {
+			result = account!.deleteAccount();
+		});
+		expect(account!.verifying).toBe('password');
+		expect(library.remove).not.toHaveBeenCalled();
+
+		session.attemptFirstFactorVerification.mockRejectedValueOnce(
+			apiError('form_password_incorrect')
+		);
+		await run((a) => a.verify('wrong'));
+		expect(account).toMatchObject({
+			verifying: 'password',
+			error: AUTH_ERRORS.currentPassword,
+		});
+		expect(library.remove).not.toHaveBeenCalled();
+
+		await run((a) => a.verify('right'));
+		await act(() => result);
+		expect(user.delete).toHaveBeenCalledOnce();
+		expect(clerk.setActive).toHaveBeenCalledWith({ session: null });
+	});
+
+	it('switches to an emailed code when the password is compromised', async () => {
+		session.factorVerificationAge = [42, -1];
+		session.attemptFirstFactorVerification.mockRejectedValueOnce(
+			apiError('form_password_compromised')
+		);
+		signIn();
+		mount();
+		await act(async () => void account!.deleteAccount());
+		await run((a) => a.verify('leaked'));
+		expect(account).toMatchObject({ verifying: 'code', error: '' });
+	});
+
+	it('deletes nothing when the check is cancelled', async () => {
+		session.factorVerificationAge = [42, -1];
+		const user = signIn();
+		mount();
+		let result: Promise<void>;
+		await act(async () => {
+			result = account!.deleteAccount();
+		});
+		act(() => account!.cancelVerify());
+		await act(() => result);
+		expect(library.remove).not.toHaveBeenCalled();
+		expect(user.delete).not.toHaveBeenCalled();
+		expect(account).toMatchObject({
+			verifying: null,
+			busy: null,
+			error: '',
+			failures: 0,
+		});
+	});
+
+	it('deletes without a check when the instance has none to give', async () => {
+		session.factorVerificationAge = [42, -1];
+		session.startVerification.mockRejectedValue(apiError('not_enabled', 403));
+		const user = signIn();
+		mount();
+		await run((a) => a.deleteAccount());
+		expect(user.delete).toHaveBeenCalledOnce();
 	});
 
 	it('refuses when the instance has deletion off', async () => {

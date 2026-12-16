@@ -10,6 +10,9 @@ const ok = (): Promise<Result> => Promise.resolve({ error: null });
 const clerk = vi.hoisted(() => ({
 	signIn: null as unknown,
 	signUp: null as unknown,
+	session: null as unknown,
+	lastStrategy: null as string | null,
+	signOut: vi.fn(async () => {}),
 	listeners: new Set<() => void>(),
 }));
 
@@ -26,6 +29,11 @@ vi.mock('@clerk/nextjs', async () => {
 			() => clerk[key]
 		);
 	return {
+		useClerk: () => ({
+			client: { lastAuthenticationStrategy: clerk.lastStrategy },
+			signOut: clerk.signOut,
+		}),
+		useSession: () => ({ session: clerk.session }),
 		useSignIn: () => ({ signIn: useResource('signIn') }),
 		useSignUp: () => ({ signUp: useResource('signUp') }),
 	};
@@ -101,6 +109,9 @@ beforeEach(() => {
 	signUp = makeSignUp();
 	clerk.signIn = signIn;
 	clerk.signUp = signUp;
+	clerk.session = null;
+	clerk.lastStrategy = null;
+	clerk.signOut.mockClear();
 	onDone.mockClear();
 });
 
@@ -244,6 +255,129 @@ describe('password reset', () => {
 		await act(() => flow.current.setPassword('a new password'));
 		expect(signIn.finalize).toHaveBeenCalledOnce();
 		expect(onDone).toHaveBeenCalledOnce();
+	});
+});
+
+describe('last used', () => {
+	it.each([
+		['oauth_google', 'google'],
+		['oauth_discord', 'discord'],
+		['password', 'email'],
+		['email_code', 'email'],
+		['phone_code', null],
+		[null, null],
+	])('reads %s as %s', (strategy, expected) => {
+		clerk.lastStrategy = strategy;
+		expect(render().current.lastUsed).toBe(expected);
+	});
+});
+
+describe('a locked account', () => {
+	it('tells the wrong password that locked it from an ordinary one', async () => {
+		signIn.password.mockImplementation(() =>
+			Promise.resolve({
+				error: new ClerkAPIResponseError('locked', {
+					data: [
+						{
+							code: 'form_password_incorrect',
+							message: 'Incorrect',
+							meta: { remaining_attempts: 0 },
+						},
+					],
+					status: 422,
+				}),
+			})
+		);
+		const flow = render();
+		await act(() => flow.current.signIn('a@b.co', 'nope'));
+		expect(flow.current.error).toBe(
+			'Too many wrong tries have locked this account.'
+		);
+	});
+
+	it('says how long the lock lasts', async () => {
+		signIn.password.mockImplementation(() =>
+			Promise.resolve({
+				error: new ClerkAPIResponseError('locked', {
+					data: [
+						{
+							code: 'user_locked',
+							message: 'Account locked',
+							meta: { lockout_expires_in_seconds: 3540 },
+						},
+					],
+					status: 403,
+				}),
+			})
+		);
+		const flow = render();
+		await act(() => flow.current.signIn('a@b.co', 'nope'));
+		expect(flow.current.error).toBe(
+			'Too many wrong tries have locked this account for 59 minutes.'
+		);
+	});
+});
+
+describe('a compromised password', () => {
+	const hold = (updatePassword = vi.fn(async () => {})) => {
+		clerk.session = {
+			currentTask: { key: 'reset-password' },
+			user: { updatePassword },
+		};
+		return updatePassword;
+	};
+
+	it('emails a reset code when the sign-in is refused for it', async () => {
+		signIn.password.mockImplementation(refusal('form_password_compromised'));
+		const flow = render();
+		await act(() => flow.current.signIn('a@b.co', 'leaked'));
+		expect(signIn.create).toHaveBeenCalledWith({ identifier: 'a@b.co' });
+		expect(signIn.resetPasswordEmailCode.sendCode).toHaveBeenCalledOnce();
+		expect(flow.current).toMatchObject({
+			view: 'resetCode',
+			email: 'a@b.co',
+			mustReset: true,
+			error: '',
+			failures: 0,
+		});
+		act(() => flow.current.go('signIn'));
+		expect(flow.current.mustReset).toBe(false);
+	});
+
+	it('asks for a new password while Clerk holds the session back, then finishes', async () => {
+		const updatePassword = hold();
+		const flow = render();
+		expect(flow.current).toMatchObject({
+			view: 'resetPassword',
+			mustReset: true,
+		});
+		await act(() => flow.current.setPassword('a new one'));
+		expect(updatePassword).toHaveBeenCalledWith({
+			newPassword: 'a new one',
+			signOutOfOtherSessions: true,
+		});
+		expect(signIn.resetPasswordEmailCode.submitPassword).not.toHaveBeenCalled();
+		expect(onDone).toHaveBeenCalledOnce();
+	});
+
+	it('drops the held session when the dialog closes, because Clerk refuses a new sign-in beside it', () => {
+		hold();
+		const flow = render();
+		act(() => flow.current.reset());
+		expect(clerk.signOut).toHaveBeenCalledOnce();
+	});
+
+	it('starts over when the held sign-in is too old to change the password', async () => {
+		hold(
+			vi.fn(async () => {
+				throw (await refusal('session_reverification_required')()).error;
+			})
+		);
+		const flow = render();
+		await act(() => flow.current.setPassword('a new one'));
+		expect(clerk.signOut).toHaveBeenCalledOnce();
+		expect(flow.current.error).toMatch(/sign in again/);
+		expect(onDone).not.toHaveBeenCalled();
 	});
 });
 
