@@ -11,7 +11,7 @@ const SiteBar = () => (
 				alt=''
 				className='pixelated size-8 shrink-0 md:size-[38px]'
 			/>
-			<span className='font-head text-[20px] font-bold leading-6 tracking-[-0.01em]'>
+			<span className='font-head text-[20px] font-bold leading-6 tracking-[-0.01em] max-[350px]:hidden'>
 				Kingdra
 			</span>
 		</a>
