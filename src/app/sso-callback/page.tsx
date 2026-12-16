@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth, useSignIn, useSignUp } from '@clerk/nextjs';
 // @clerk/nextjs doesn't re-export this until 7.9.13
 import { HandleSSOCallback } from '@clerk/react';
+import { REFUSED_URL } from '@/lib/auth/providerRefusal';
 
 const GIVE_UP_MS = 10_000;
 
@@ -14,7 +15,7 @@ const SsoCallbackPage = () => {
 	const { signIn } = useSignIn();
 	const { signUp } = useSignUp();
 
-	const goHome = () => router.replace('/');
+	const giveUp = () => router.replace(REFUSED_URL);
 
 	const hasWork =
 		signIn.status === 'complete' ||
@@ -31,7 +32,7 @@ const SsoCallbackPage = () => {
 	useEffect(() => {
 		if (!isLoaded) return;
 		const timer = setTimeout(
-			() => router.replace('/'),
+			() => router.replace(REFUSED_URL),
 			hasFailed ? 0 : GIVE_UP_MS
 		);
 		return () => clearTimeout(timer);
@@ -48,8 +49,8 @@ const SsoCallbackPage = () => {
 					if (url.startsWith('http')) window.location.assign(url);
 					else router.replace(url);
 				}}
-				navigateToSignIn={goHome}
-				navigateToSignUp={goHome}
+				navigateToSignIn={giveUp}
+				navigateToSignUp={giveUp}
 			/>
 		</main>
 	);
