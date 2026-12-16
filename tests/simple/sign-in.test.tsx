@@ -34,13 +34,6 @@ describe('sign-in dialog', () => {
 		expect(auth.isSignedIn).toBe(false);
 	});
 
-	it('marks how this browser last signed in', async () => {
-		await renderApp();
-		await click(byLabel(SIGN_IN));
-		expect(hasText('Last used', byLabel('Continue with Google', openDialog()!))).toBe(true);
-		expect(hasText('Last used', byLabel('Continue with Discord', openDialog()!))).toBe(false);
-	});
-
 	it('sends someone with a compromised password to replace it, and says why', async () => {
 		await renderApp();
 		await signIn(MOCK.leaked);

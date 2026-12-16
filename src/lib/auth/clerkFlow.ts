@@ -94,17 +94,8 @@ const settle = async (call: Promise<{ error: unknown }>) => {
 	if (error) throw error;
 };
 
-const lastUsedFrom = (strategy?: string | null): AuthFlow['lastUsed'] => {
-	if (!strategy) return null;
-	if (strategy === 'oauth_google') return 'google';
-	if (strategy === 'oauth_discord') return 'discord';
-	return strategy === 'password' || strategy.startsWith('email_')
-		? 'email'
-		: null;
-};
-
 export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
-	const { client, signOut } = useClerk();
+	const { signOut } = useClerk();
 	const { session } = useSession();
 	const { signIn } = useSignIn();
 	const { signUp } = useSignUp();
@@ -229,7 +220,6 @@ export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
 		error,
 		failures,
 		resendIn: resend.resendIn,
-		lastUsed: lastUsedFrom(client?.lastAuthenticationStrategy),
 		mustReset: !!held || isCompromised,
 		clearError: () => setError(''),
 		go: (next) => {

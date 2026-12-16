@@ -18,7 +18,6 @@ export interface AuthFlow {
 	error: string; // one message for the whole form, empty when there is none
 	failures: number; // goes up on every failed attempt, so the dialog shakes even when the message repeats
 	resendIn: number; // seconds until another code can go out
-	lastUsed: AuthProvider | 'email' | null; // how this browser last signed in
 	mustReset: boolean; // Clerk calls the old password compromised and wants a new one before anything else
 	go: (view: 'signIn' | 'signUp' | 'resetRequest') => void;
 	clearError: () => void;

@@ -11,7 +11,6 @@ const clerk = vi.hoisted(() => ({
 	signIn: null as unknown,
 	signUp: null as unknown,
 	session: null as unknown,
-	lastStrategy: null as string | null,
 	signOut: vi.fn(async () => {}),
 	listeners: new Set<() => void>(),
 }));
@@ -30,7 +29,6 @@ vi.mock('@clerk/nextjs', async () => {
 		);
 	return {
 		useClerk: () => ({
-			client: { lastAuthenticationStrategy: clerk.lastStrategy },
 			signOut: clerk.signOut,
 		}),
 		useSession: () => ({ session: clerk.session }),
@@ -110,7 +108,6 @@ beforeEach(() => {
 	clerk.signIn = signIn;
 	clerk.signUp = signUp;
 	clerk.session = null;
-	clerk.lastStrategy = null;
 	clerk.signOut.mockClear();
 	onDone.mockClear();
 });
@@ -255,20 +252,6 @@ describe('password reset', () => {
 		await act(() => flow.current.setPassword('a new password'));
 		expect(signIn.finalize).toHaveBeenCalledOnce();
 		expect(onDone).toHaveBeenCalledOnce();
-	});
-});
-
-describe('last used', () => {
-	it.each([
-		['oauth_google', 'google'],
-		['oauth_discord', 'discord'],
-		['password', 'email'],
-		['email_code', 'email'],
-		['phone_code', null],
-		[null, null],
-	])('reads %s as %s', (strategy, expected) => {
-		clerk.lastStrategy = strategy;
-		expect(render().current.lastUsed).toBe(expected);
 	});
 });
 

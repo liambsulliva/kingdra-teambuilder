@@ -62,9 +62,7 @@ const authBack = (flow: AuthFlow) => {
 };
 
 const Providers = ({ flow }: { flow: AuthFlow }) => (
-	<div
-		className={`flex gap-2 ${flow.lastUsed && flow.lastUsed !== 'email' ? 'pt-5' : ''}`}
-	>
+	<div className='flex gap-2'>
 		{(Object.keys(PROVIDERS) as AuthProvider[]).map((provider) => {
 			const { name, Glyph } = PROVIDERS[provider];
 			return (
@@ -73,15 +71,10 @@ const Providers = ({ flow }: { flow: AuthFlow }) => (
 					aria-label={`Continue with ${name}`}
 					disabled={flow.busy !== null}
 					onClick={() => void flow.withProvider(provider)}
-					className='relative flex-1 justify-center'
+					className='flex-1 justify-center'
 				>
 					<Glyph />
 					{flow.busy === provider ? 'Opening' : name}
-					{flow.lastUsed === provider && (
-						<span className='absolute -top-6 left-0 text-xs font-normal text-muted'>
-							Last used
-						</span>
-					)}
 				</Button>
 			);
 		})}
@@ -140,11 +133,6 @@ const AuthBody = ({ flow }: { flow: AuthFlow }) => {
 	const emailField = (autoComplete: string) => (
 		<TextField
 			label='Email'
-			aside={
-				flow.lastUsed === 'email' && view === 'signIn' ? (
-					<span className='text-xs text-muted'>Last used</span>
-				) : undefined
-			}
 			type='email'
 			inputMode='email'
 			autoComplete={autoComplete}

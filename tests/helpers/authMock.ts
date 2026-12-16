@@ -62,7 +62,6 @@ export const useMockAuthFlow: UseAuthFlow = (onDone) => {
 		error,
 		failures,
 		resendIn,
-		lastUsed: 'google',
 		mustReset,
 		go,
 		clearError: () => setError(''),
