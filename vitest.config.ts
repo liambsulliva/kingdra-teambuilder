@@ -20,6 +20,8 @@ export default defineConfig({
 		// Vercel builds with NODE_ENV=production, and React's production build has no `act`, which the
 		// tests render with. The tests always run in test mode, whatever the outer environment says.
 		env: { NODE_ENV: 'test' },
+		// node 26 defines its own localStorage, which hides the one jsdom provides
+		execArgv: ['--no-experimental-webstorage'],
 		projects: [
 			{
 				extends: true,

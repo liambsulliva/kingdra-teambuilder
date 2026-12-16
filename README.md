@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://nextjs.org"><img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&amp;logoColor=white"></a>
   <a href="https://react.dev"><img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?logo=react&amp;logoColor=white"></a>
-  <a href=".nvmrc"><img alt="Node 24" src="https://img.shields.io/badge/Node-24-5FA04E?logo=nodedotjs&amp;logoColor=white"></a>
+  <a href=".nvmrc"><img alt="Node 26" src="https://img.shields.io/badge/Node-26-5FA04E?logo=nodedotjs&amp;logoColor=white"></a>
   <a href="#legality-checks"><img alt="Legality from Pokémon Showdown" src="https://img.shields.io/badge/legality-Pok%C3%A9mon%20Showdown-EE1515"></a>
   <a href="tests/README.md"><img alt="Tested with Vitest" src="https://img.shields.io/badge/tested%20with-Vitest-6E9F18?logo=vitest&amp;logoColor=white"></a>
   <a href="https://github.com/liambsulliva/kingdra-teambuilder/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/liambsulliva/kingdra-teambuilder?logo=github"></a>
