@@ -212,6 +212,10 @@ export function DraftToggle({ tooltip }: { tooltip?: 'below' | 'none' }) {
 const SignIn = () => {
 	const [isOpen, setIsOpen] = useState(false);
 	const flow = useClerkAuthFlow(() => setIsOpen(false));
+	// a Google or Discord sign-in can come back still needing a new password
+	useEffect(() => {
+		if (flow.mustReset) setIsOpen(true);
+	}, [flow.mustReset]);
 	return (
 		<>
 			<IconButton icon='account' label='Sign in to sync your teams' tooltipAlign='end' onClick={() => setIsOpen(true)} />

@@ -34,6 +34,25 @@ describe('sign-in dialog', () => {
 		expect(auth.isSignedIn).toBe(false);
 	});
 
+	it('marks how this browser last signed in', async () => {
+		await renderApp();
+		await click(byLabel(SIGN_IN));
+		expect(hasText('Last used', byLabel('Continue with Google', openDialog()!))).toBe(true);
+		expect(hasText('Last used', byLabel('Continue with Discord', openDialog()!))).toBe(false);
+	});
+
+	it('sends someone with a compromised password to replace it, and says why', async () => {
+		await renderApp();
+		await signIn(MOCK.leaked);
+		await waitFor(() => expect(title()).toBe('Check your email'));
+		expect(hasText('Your password may have leaked', openDialog()!)).toBe(true);
+		type(byLabel('Digit 1', openDialog()!), MOCK.code);
+		await waitFor(() => expect(title()).toBe('Set a new password'));
+		type(field('New password'), 'long enough');
+		await click(button('Set password', openDialog()!));
+		await waitFor(() => expect(byLabel('Account')).toBeTruthy());
+	});
+
 	it('signs in, swaps the header button for the account menu, and signs out again', async () => {
 		await renderApp();
 		await signIn(MOCK.password);
@@ -157,8 +176,34 @@ describe('account dialog', () => {
 		await waitFor(() => expect(title()).toBe('Delete your account?'));
 		expect(auth.isSignedIn).toBe(true);
 		await click(button('Delete account', openDialog()!));
+		await waitFor(() => expect(title()).toBe("Confirm it's you"));
+		expect(auth.isSignedIn).toBe(true);
+		type(field('Current password'), 'not-the-password');
+		await click(button('Confirm', openDialog()!));
+		await waitFor(() => expect(alert()).toBe(AUTH_ERRORS.currentPassword));
+		type(field('Current password'), MOCK.password);
+		await click(button('Confirm', openDialog()!));
 		await waitFor(() => expect(byLabel(SIGN_IN)).toBeTruthy());
 		expect(auth.isSignedIn).toBe(false);
+	});
+
+	it('confirms with an emailed code instead, and going back drops the delete', async () => {
+		await manage();
+		await click(button('Delete account', openDialog()!));
+		await waitFor(() => expect(title()).toBe('Delete your account?'));
+		await click(button('Delete account', openDialog()!));
+		await waitFor(() => expect(title()).toBe("Confirm it's you"));
+		await click(byLabel('Back', openDialog()!));
+		await waitFor(() => expect(title()).toBe('Delete your account?'));
+		expect(auth.isSignedIn).toBe(true);
+		await click(button('Delete account', openDialog()!));
+		await waitFor(() => expect(queryButton('Email a code instead', openDialog()!)).toBeTruthy());
+		await click(button('Email a code instead', openDialog()!));
+		await waitFor(() => expect(queryByLabel('Digit 1', openDialog()!)).toBeTruthy());
+		type(byLabel('Digit 1', openDialog()!), '111111');
+		await waitFor(() => expect(alert()).toBe(AUTH_ERRORS.codeWrong));
+		type(byLabel('Digit 1', openDialog()!), MOCK.code);
+		await waitFor(() => expect(byLabel(SIGN_IN)).toBeTruthy());
 	});
 });
 

@@ -2,9 +2,12 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth, useSignIn, useSignUp } from '@clerk/nextjs';
-// @clerk/nextjs doesn't re-export this until 7.9.13
-import { HandleSSOCallback } from '@clerk/react';
+import {
+	HandleSSOCallback,
+	useAuth,
+	useSignIn,
+	useSignUp,
+} from '@clerk/nextjs';
 import { REFUSED_URL } from '@/lib/auth/providerRefusal';
 
 const GIVE_UP_MS = 10_000;

@@ -1,15 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useSignIn, useSignUp } from '@clerk/nextjs';
+import { useClerk, useSession, useSignIn, useSignUp } from '@clerk/nextjs';
 import { isClerkAPIResponseError } from '@clerk/nextjs/errors';
 import {
 	AUTH_ERRORS,
+	lockedFor,
 	type AuthBusy,
+	type AuthFlow,
 	type AuthProvider,
 	type AuthView,
 	type UseAuthFlow,
 } from './types';
+import { useResendTimer } from './resendTimer';
 
 type SignIn = ReturnType<typeof useSignIn>['signIn'];
 type SignUp = ReturnType<typeof useSignUp>['signUp'];
@@ -23,7 +26,7 @@ interface Step {
 //* what an attempt leads to, where null means signed in and 'leaving' means the browser is on its way to the provider
 type Outcome = Step | 'leaving' | null;
 
-const RESEND_SECONDS = 30;
+const COMPROMISED = ['form_password_compromised', 'form_password_pwned'];
 
 const MESSAGES: Record<string, string> = {
 	form_identifier_not_found: AUTH_ERRORS.credentials,
@@ -46,9 +49,15 @@ const MESSAGES: Record<string, string> = {
 	clerk_offline: AUTH_ERRORS.offline,
 };
 
+const TOO_SLOW = 'That took too long, so sign in again.';
+
 const EMAIL_PARAMS = ['identifier', 'email_address'];
 
 class FlowError extends Error {}
+
+const isRefusedWith = (error: unknown, codes: string[]) =>
+	!!error &&
+	isClerkAPIResponseError(error) && codes.includes(error.errors[0]?.code);
 
 const messageFor = (error: unknown): string => {
 	if (error instanceof FlowError) return error.message;
@@ -56,6 +65,8 @@ const messageFor = (error: unknown): string => {
 		const [first] = error.errors;
 		if (error.status === 429) return AUTH_ERRORS.tooManyTries;
 		if (!first || error.status >= 500) return AUTH_ERRORS.offline;
+		if (first.code === 'user_locked')
+			return lockedFor(first.meta?.lockoutExpiresInSeconds);
 		if (MESSAGES[first.code]) return MESSAGES[first.code];
 		const param = first.meta?.paramName ?? '';
 		if (first.code.startsWith('form_param_') && EMAIL_PARAMS.includes(param))
@@ -82,7 +93,18 @@ const settle = async (call: Promise<{ error: unknown }>) => {
 	if (error) throw error;
 };
 
+const lastUsedFrom = (strategy?: string | null): AuthFlow['lastUsed'] => {
+	if (!strategy) return null;
+	if (strategy === 'oauth_google') return 'google';
+	if (strategy === 'oauth_discord') return 'discord';
+	return strategy === 'password' || strategy.startsWith('email_')
+		? 'email'
+		: null;
+};
+
 export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
+	const { client, signOut } = useClerk();
+	const { session } = useSession();
 	const { signIn } = useSignIn();
 	const { signUp } = useSignUp();
 	const [view, setView] = useState<AuthView>('signIn');
@@ -90,21 +112,14 @@ export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
 	const [busy, setBusy] = useState<AuthBusy>(null);
 	const [error, setError] = useState('');
 	const [failures, setFailures] = useState(0);
-	const [resendAt, setResendAt] = useState(0);
-	const [resendIn, setResendIn] = useState(0);
+	const [isCompromised, setIsCompromised] = useState(false);
+	const resend = useResendTimer();
 	const running = useRef<symbol | null>(null);
 	const onFreshSignIn = useRef<((fresh: SignIn) => void) | null>(null);
 
-	// counts to a clock time, because a phone pauses timers while its owner is in the mail app
-	useEffect(() => {
-		if (!resendAt) return;
-		const timer = setInterval(() => {
-			const left = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
-			setResendIn(left);
-			if (!left) clearInterval(timer);
-		}, 1000);
-		return () => clearInterval(timer);
-	}, [resendAt]);
+	//! Clerk holds a session back until a compromised password is replaced, and refuses every new sign-in meanwhile
+	const held =
+		session?.currentTask?.key === 'reset-password' ? session : undefined;
 
 	useEffect(() => {
 		if (signIn.id) return;
@@ -141,10 +156,7 @@ export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
 			if (outcome) {
 				setView(outcome.view);
 				if (outcome.email !== undefined) setEmail(outcome.email);
-				if (outcome.hasSentCode) {
-					setResendAt(Date.now() + RESEND_SECONDS * 1000);
-					setResendIn(RESEND_SECONDS);
-				}
+				if (outcome.hasSentCode) resend.start();
 			}
 		} catch (cause) {
 			if (running.current !== mine) return;
@@ -159,8 +171,9 @@ export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
 		running.current = null;
 		setBusy(null);
 		setError('');
-		setResendAt(0);
-		setResendIn(0);
+		setIsCompromised(false);
+		resend.stop();
+		if (held) void signOut(() => {});
 	};
 
 	const finish = async (attempt: SignIn | SignUp): Promise<null> => {
@@ -202,13 +215,21 @@ export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
 		});
 	};
 
+	const sendResetCode = async (address: string): Promise<Outcome> => {
+		await settle(signIn.create({ identifier: address }));
+		await settle(signIn.resetPasswordEmailCode.sendCode());
+		return { view: 'resetCode', email: address, hasSentCode: true };
+	};
+
 	return {
-		view,
+		view: held ? 'resetPassword' : view,
 		email,
 		busy,
 		error,
 		failures,
-		resendIn,
+		resendIn: resend.resendIn,
+		lastUsed: lastUsedFrom(client?.lastAuthenticationStrategy),
+		mustReset: !!held || isCompromised,
 		clearError: () => setError(''),
 		go: (next) => {
 			abandon();
@@ -224,7 +245,16 @@ export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
 		},
 		signIn: (address, password) =>
 			run('submit', async () => {
-				await settle(signIn.password({ emailAddress: address, password }));
+				const { error: refusal } = await signIn.password({
+					emailAddress: address,
+					password,
+				});
+				if (isRefusedWith(refusal, COMPROMISED)) {
+					const reset = await sendResetCode(address);
+					setIsCompromised(true);
+					return reset;
+				}
+				if (refusal) throw refusal;
 				return advanceSignIn(address, AUTH_ERRORS.credentials);
 			}),
 		signUp: (address, password) =>
@@ -266,7 +296,7 @@ export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
 				return advanceSignIn(email);
 			}),
 		resendCode: async () => {
-			if (resendIn > 0) return;
+			if (resend.resendIn > 0) return;
 			await run('resend', async () => {
 				if (view === 'verifyEmail')
 					await settle(signUp.verifications.sendEmailCode());
@@ -277,13 +307,25 @@ export const useClerkAuthFlow: UseAuthFlow = (onDone) => {
 			});
 		},
 		requestReset: (address) =>
-			run('submit', async () => {
-				await settle(signIn.create({ identifier: address }));
-				await settle(signIn.resetPasswordEmailCode.sendCode());
-				return { view: 'resetCode', email: address, hasSentCode: true };
-			}),
+			run('submit', () => sendResetCode(address)),
 		setPassword: (password) =>
 			run('submit', async () => {
+				if (held) {
+					try {
+						await held.user.updatePassword({
+							newPassword: password,
+							signOutOfOtherSessions: true,
+						});
+					} catch (cause) {
+						if (!isRefusedWith(cause, ['session_reverification_required']))
+							throw cause;
+						await signOut(() => {});
+						setView('signIn');
+						throw new FlowError(TOO_SLOW);
+					}
+					onDone();
+					return null;
+				}
 				await settle(
 					signIn.resetPasswordEmailCode.submitPassword({ password })
 				);

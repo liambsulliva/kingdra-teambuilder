@@ -2,16 +2,16 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/controls';
-import { Icon } from '@/components/ui/Icon';
 import { Reveal, SwapText, ViewSwap } from '@/components/ui/motion-ui';
 import { Dialog } from '@/components/shell/Dialogs';
 import { errorMarks, type AuthFlow, type AuthProvider, type AuthView } from '@/lib/auth/types';
-import { CODE_LENGTH, CodeBoxes, PasswordField, TextField } from './fields';
+import { CodeStep } from './CodeStep';
+import { FormError, PasswordField, RISE, TextField, TextLink } from './fields';
 import { PROVIDERS } from './glyphs';
 
 const AUTH_WIDTH = 420;
 // 315 px leaves room for exactly six square code boxes and their gaps
-const CODE_WIDTH = 315;
+export const CODE_WIDTH = 315;
 
 const isCodeView = (view: AuthView) =>
 	view === 'verifyEmail' || view === 'deviceCode' || view === 'resetCode';
@@ -50,8 +50,6 @@ const BACK: Partial<Record<AuthView, 'signIn' | 'signUp' | 'resetRequest'>> = {
 	resetPassword: 'signIn',
 };
 
-const RISE = 'animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)]';
-
 const AuthTitle = ({ view }: { view: AuthView }) => (
 	<span key={view} className={`inline-block ${RISE}`}>
 		{TITLES[view]}
@@ -63,32 +61,10 @@ const authBack = (flow: AuthFlow) => {
 	return to ? () => flow.go(to) : undefined;
 };
 
-export const FormError = ({ message }: { message: string }) => {
-	if (!message) return null;
-	return (
-		<p
-			role='alert'
-			className={`flex items-start gap-1.5 text-xs text-danger ${RISE}`}
-		>
-			<Icon name='warning' className='mt-px shrink-0' />
-			{message}
-		</p>
-	);
-};
-
-export const TextLink = ({
-	className = '',
-	...rest
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-	<button
-		type='button'
-		className={`squishy rounded text-xs font-medium hover:underline disabled:text-muted disabled:no-underline ${className}`}
-		{...rest}
-	/>
-);
-
 const Providers = ({ flow }: { flow: AuthFlow }) => (
-	<div className='flex gap-2'>
+	<div
+		className={`flex gap-2 ${flow.lastUsed && flow.lastUsed !== 'email' ? 'pt-5' : ''}`}
+	>
 		{(Object.keys(PROVIDERS) as AuthProvider[]).map((provider) => {
 			const { name, Glyph } = PROVIDERS[provider];
 			return (
@@ -97,10 +73,15 @@ const Providers = ({ flow }: { flow: AuthFlow }) => (
 					aria-label={`Continue with ${name}`}
 					disabled={flow.busy !== null}
 					onClick={() => void flow.withProvider(provider)}
-					className='flex-1 justify-center'
+					className='relative flex-1 justify-center'
 				>
 					<Glyph />
 					{flow.busy === provider ? 'Opening' : name}
+					{flow.lastUsed === provider && (
+						<span className='absolute -top-6 left-0 text-xs font-normal text-muted'>
+							Last used
+						</span>
+					)}
 				</Button>
 			);
 		})}
@@ -159,6 +140,11 @@ const AuthBody = ({ flow }: { flow: AuthFlow }) => {
 	const emailField = (autoComplete: string) => (
 		<TextField
 			label='Email'
+			aside={
+				flow.lastUsed === 'email' && view === 'signIn' ? (
+					<span className='text-xs text-muted'>Last used</span>
+				) : undefined
+			}
 			type='email'
 			inputMode='email'
 			autoComplete={autoComplete}
@@ -239,47 +225,29 @@ const AuthBody = ({ flow }: { flow: AuthFlow }) => {
 					</>
 				)}
 				{isCodeView(view) && (
-					<>
-						<p className='text-base text-muted'>
-							Enter the code sent to
-							<span className='block truncate text-fg'>{flow.email}</span>
-						</p>
-						<CodeBoxes
-							key={flow.failures}
-							autoFocus
-							value={code}
-							onChange={(next) => {
-								if (hasError) flow.clearError();
-								setCode(next);
-							}}
-							onComplete={(full) => void flow.submitCode(full)}
-							isInvalid={hasError}
-							disabled={flow.busy === 'submit'}
-						/>
-						<FormError message={flow.error} />
-						<div className='flex flex-wrap items-center gap-2 pt-1'>
-							<TextLink
-								disabled={isBusy || flow.resendIn > 0}
-								onClick={() => void flow.resendCode()}
-								className='tabular-nums'
-							>
-								{flow.busy === 'resend'
-									? 'Sending'
-									: flow.resendIn > 0
-										? `Send a new code in ${flow.resendIn}s`
-										: 'Send a new code'}
-							</TextLink>
-							<span className='flex-1' />
-							<Button
-								type='submit'
-								variant='accent'
-								icon='check'
-								disabled={isBusy || code.length < CODE_LENGTH}
-							>
-								{label('Verify', 'Checking')}
-							</Button>
-						</div>
-					</>
+					<CodeStep
+						intro={
+							flow.mustReset
+								? 'Your password may have leaked, so to replace it, enter the code sent to'
+								: 'Enter the code sent to'
+						}
+						email={flow.email}
+						code={code}
+						onCode={(next) => {
+							if (hasError) flow.clearError();
+							setCode(next);
+						}}
+						onComplete={(full) => void flow.submitCode(full)}
+						onResend={() => void flow.resendCode()}
+						error={flow.error}
+						failures={flow.failures}
+						resendIn={flow.resendIn}
+						busy={
+							flow.busy === 'submit' || flow.busy === 'resend'
+								? flow.busy
+								: null
+						}
+					/>
 				)}
 				{view === 'resetRequest' && (
 					<>
@@ -299,6 +267,12 @@ const AuthBody = ({ flow }: { flow: AuthFlow }) => {
 				)}
 				{view === 'resetPassword' && (
 					<>
+						{flow.mustReset && (
+							<p className='text-base text-muted'>
+								Your password may have leaked, so set a new one to finish
+								signing in.
+							</p>
+						)}
 						<PasswordField
 							label='New password'
 							autoComplete='new-password'

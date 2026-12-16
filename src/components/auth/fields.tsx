@@ -4,6 +4,8 @@ import { useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Reveal } from '@/components/ui/motion-ui';
 
+export const RISE = 'animate-[rise_200ms_cubic-bezier(0.22,1,0.36,1)]';
+
 const INPUT =
 	'h-8 w-full min-w-0 rounded-md border bg-bg px-3 text-base outline-none transition-colors placeholder:text-muted';
 const edge = (isInvalid?: boolean) =>
@@ -139,3 +141,27 @@ export const CodeBoxes = ({
 		</div>
 	);
 };
+
+export const FormError = ({ message }: { message: string }) => {
+	if (!message) return null;
+	return (
+		<p
+			role='alert'
+			className={`flex items-start gap-1.5 text-xs text-danger ${RISE}`}
+		>
+			<Icon name='warning' className='mt-px shrink-0' />
+			{message}
+		</p>
+	);
+};
+
+export const TextLink = ({
+	className = '',
+	...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+	<button
+		type='button'
+		className={`squishy rounded text-xs font-medium hover:underline disabled:text-muted disabled:no-underline ${className}`}
+		{...rest}
+	/>
+);

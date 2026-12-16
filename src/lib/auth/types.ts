@@ -18,6 +18,8 @@ export interface AuthFlow {
 	error: string; // one message for the whole form, empty when there is none
 	failures: number; // goes up on every failed attempt, so the dialog shakes even when the message repeats
 	resendIn: number; // seconds until another code can go out
+	lastUsed: AuthProvider | 'email' | null; // how this browser last signed in
+	mustReset: boolean; // Clerk calls the old password compromised and wants a new one before anything else
 	go: (view: 'signIn' | 'signUp' | 'resetRequest') => void;
 	clearError: () => void;
 	signIn: (email: string, password: string) => Promise<void>;
@@ -38,6 +40,8 @@ export type AccountBusy =
 	| 'signOut'
 	| 'password'
 	| 'delete'
+	| 'verify'
+	| 'resend'
 	| AuthProvider;
 
 export interface Account {
@@ -49,6 +53,11 @@ export interface Account {
 	busy: AccountBusy;
 	error: string;
 	failures: number;
+	verifying: null | 'password' | 'code'; // what Clerk needs before it runs the action that was asked for
+	resendIn: number;
+	verify: (secret: string) => Promise<void>; // the password or the code, then the action carries on
+	verifyByCode: () => Promise<void>; // emails a code, first or again
+	cancelVerify: () => void; // drops the action
 	clearError: () => void;
 	signOut: () => Promise<void>;
 	changePassword: (current: string, next: string) => Promise<boolean>; // "current" is ignored when hasPassword is false
@@ -75,6 +84,19 @@ export const AUTH_ERRORS = {
 	currentPassword: 'Your current password is incorrect.',
 	lastMethod: "You can't remove your only way to sign in.",
 } as const;
+
+//* says an account is locked, and for how long when Clerk gives a time
+export const lockedFor = (seconds?: number) => {
+	if (!seconds) return 'Too many wrong tries have locked this account.';
+	const minutes = Math.ceil(seconds / 60);
+	const time =
+		minutes === 1
+			? '1 minute'
+			: minutes <= 90
+				? `${minutes} minutes`
+				: `${Math.ceil(minutes / 60)} hours`;
+	return `Too many wrong tries have locked this account for ${time}.`;
+};
 
 //* returns which fields a refusal marks, where a refused sign-in marks both so it never says which one was wrong
 export const errorMarks = (error: string) => {
